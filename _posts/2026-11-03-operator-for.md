@@ -8,7 +8,6 @@ tags:
  - c++29
  - ranges
  - reflection
-pubdraft: yes
 ---
 
 A year and a half ago now, I wrote a post about [using token sequences to iterate ranges]({% post_url 2025-04-03-token-sequence-for %}). In that post, I talked about the overhead that certain range adaptors fundamentally have because they don't neatly fit into the regular C++ for loop (particularly `views::take_while` and `views::reverse`), how Tristan Brindle's Flux library addresses these limitations with its own `for_each` implementation that uses internal iteration to just do the optimal thing, and then I walked through an insane solution using token sequences with an early implementation of that feature that Daveed Vandevoorde provided in EDG.
@@ -163,8 +162,6 @@ done#3:
 ```
 
 Some important points to note here right off the bat. You'll note that there are no `co_yield`s in the emitted code. Also the `break` that I had in the macro invocation turned into a `goto` to a new label that didn't used to exist either. You'll see lots of variables whose identifiers aren't really valid C++ identifiers, that's what `std::meta::unique_id()` produces in order to help ensure uniqueness — the prefixes on those variables can also help track where each bit came from. You might notice three new `do { ... } while (false)` loops that sprang forth into existence. I'll get to those.
-
-There's a bunch of extra identifiers in here that could probably be removed if the goal were maximum clarity (e.g. here, `i` is initialized to `rev_elem#2` which is just a binding for `filter_elem#6` which is just a binding for `tw_elem#10` which is itself a binding to `*it#16`) — we could collapse them all away too, but I'm keeping them in the post for clarity.
 
 And in terms of the resultant code structure — we see that the loop here is the right shape for reverse iteration: it's a while loop that decrements before dereferencing. The `take_while` search happens up front, and the `filter` turns into a simple `if`. Optimal.
 
@@ -455,7 +452,27 @@ consteval auto paste_yields(token_sequence loop,
 
 Where `rewrite_breaks` is... well, it's pretty tedious. I don't think it's super interesting compared to everything else here, except to note that it's (a) doable (b) definitely buggy and (c) surprisingly only about 100 lines of code.
 
-You can see the full implementation on, of course, [Compiler Explorer](https://compiler-explorer.com/z/faEo1v3s1). You can pass `-Xclang -ast-print` to [see the generated code](https://compiler-explorer.com/z/z7ocdr1sE) (you'll have to scroll way down though, it starts on line 79,974). The implementation of `rewrite_breaks` starts on line 44.
+You can see the full implementation on, of course, [Compiler Explorer](https://compiler-explorer.com/z/YcYj799r7). You can pass `-Xclang -ast-print` to [see the generated code](https://compiler-explorer.com/z/jTW3cqWT5) (you'll have to scroll way down though, it starts on line 79,993). The implementation of `rewrite_breaks` starts on line 39.
+
+> You might have noticed a bunch of extra identifiers in here. `i` is initialized to `rev_elem#2` which is just a binding for `filter_elem#6` which is just a binding for `tw_elem#10` which is itself a binding to `*it#16`. That's a lot of extra names that we could just collapse for clarity.
+>
+> The issue is that we're _unconditionally_ introducing a new binding in `$elem = $value;`. But if `$elem` is an artificial binding — `^^{ auto&& ID1 }` for some unique identifier `ID1` — and `$value` is also some artificial binding — `^^{ ID2 }` for some unique identifier `ID2`, then instead of introducing a new `$elem` we can just replace all uses of `ID1` in `body` with `ID2`. We can just translate that logic directly into code:
+> ```cpp
+> if (elem.size() == 3
+>       and elem.subseq(0, 2) == ^^{ auto&& }
+>       and is_unique_id(elem[2])
+>       and value.size() == 1
+>       and is_unique_id(value[0])) {
+>     token_sequence renamed = replace_token(body, elem[2], value[0]);
+>     out += ^^{ do { $renamed } while (false); };
+> } else {
+>     out += ^^{ { $elem = $value; do { $body } while(false); } };
+> }
+> ```
+> That version can be seen [here](https://compiler-explorer.com/z/K13GPj4qa), where now `int i` is initialized directly from `tw_elem#10`.
+{:.prompt-info}
+
+{:.prompt-info}
 
 ### Disposition
 
