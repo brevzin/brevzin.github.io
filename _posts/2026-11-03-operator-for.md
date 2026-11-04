@@ -1,6 +1,7 @@
 ---
 layout: post
-title: "Using Token Sequences to Iterate Ranges Better"
+title: "From Token Sequences to <code>operator for</code>"
+description: "Iterating Ranges, Insanely and Then Properly"
 category: c++
 tags:
  - c++
@@ -10,7 +11,7 @@ tags:
 pubdraft: yes
 ---
 
-A year and a half ago now, I wrote a post about [using token sequences to iterate ranges]({% post_url 2025-04-03-token-sequence-for %}). In that post, I talked about the overhead that certain range adaptors fundamentally have because they don't neatly fit into the regular C++ for loop (particularly `views::take_while` and `views::reverse`), how Tristan Brindle's Flux library addresses these limitations with its own `for_each` implementation that uses internal iteration to just do the optimal thing, and then I walked through an insane solution using token sequences with an early implementation of that feature that Daveed Vandevoorde implemented in EDG.
+A year and a half ago now, I wrote a post about [using token sequences to iterate ranges]({% post_url 2025-04-03-token-sequence-for %}). In that post, I talked about the overhead that certain range adaptors fundamentally have because they don't neatly fit into the regular C++ for loop (particularly `views::take_while` and `views::reverse`), how Tristan Brindle's Flux library addresses these limitations with its own `for_each` implementation that uses internal iteration to just do the optimal thing, and then I walked through an insane solution using token sequences with an early implementation of that feature that Daveed Vandevoorde provided in EDG.
 
 That token sequence implementation is old though. Since then, we've iterated on the token sequence injection proposal quite a bit, I have a new implementation up in Clang, so I wanted to revisit my implementation here. But I didn't just want to translate what I had before, that's pretty boring. So instead, I'm going to significantly up the insanity.
 
@@ -19,7 +20,7 @@ That token sequence implementation is old though. Since then, we've iterated on 
 
 Let's get started.
 
-## With Great Proper Comes Great Potential For Fun
+## With Great Power Comes Great Potential For Fun
 
 The [original implementation](https://godbolt.org/z/bdM1do49n), which is still usable on compiler explorer, used this syntax:
 
@@ -34,7 +35,7 @@ consteval {
 }
 ```
 
-That's pretty syntactically heavily. A lot of the characters here are just machinery to pass the right arguments that you need, and I don't like that. With the new model, we're proposing a new kind of macro (not to be confused with C preprocessor macros, with which they have nothing in common), that would instead allow this syntax:
+That's pretty syntactically heavy. A lot of the characters here are just machinery to pass the right arguments that you need, and I don't like that. With the new model, we're proposing a new kind of macro (not to be confused with C preprocessor macros, with which they have very little in common), that would instead allow this syntax:
 
 ```cpp
 for_each!(int& i : v | std::views::filter(is_even) | std::views::reverse, {
@@ -67,7 +68,7 @@ struct inject_tokens_impl<std::ranges::filter_view<R, P>, I> {
 
 The recursive call to `apply` here is how we iterate the next layer down, and then you can sort of see what we're doing is just an `if` statement and then doing the body. That's what a `filter` is, after all.
 
-Now there's a lot that would look different if I were to simply translate this approach to my current ideas for token injection, but rather than simply translating, let's have some fun. Internal iteration is sort of like a generator — I want to be able to express that I'm just pushing elements out. And the way in C++ that we write a generator is by using `co_yield`. What would the `filter_view` loop look like it we write it as a generator?
+Now there's a lot that would look different if I were to simply translate this approach to my current ideas for token injection, but rather than simply translating, let's have some fun. Internal iteration is sort of like a generator — I want to be able to express that I'm just pushing elements out. And the way in C++ that we write a generator is by using `co_yield`. What would the `filter_view` loop look like if we write it as a generator?
 
 Well, it might look like this:
 
@@ -96,7 +97,7 @@ Again, we have another macro that will do our iteration for us, that is trying t
 > Note that we're not _actually_ going to be using C++20 coroutines. I'm _just_ using the `co_yield` keyword.
 {:.prompt-info}
 
-Skipping ahead to the end — the example I had of the original post, translated to the new macro API, looks like this:
+Skipping ahead to the end — the example I had in the original post, translated to the new macro API, looks like this:
 
 ```cpp
 auto make_rng = [&]{
@@ -161,11 +162,11 @@ auto &&r#1 = make_rng();
 done#3:
 ```
 
-Some important points to note here right off the back. You'll note that there are no `co_await`s in the emitted code. Also the `break` that I had in the macro invocation turned into a `goto` to a new label that didn't used to exist either. You'll see lots of variables whose identifiers aren't really valid C++ identifiers, that's what `std::meta::unique_id()` produces in order to help ensure uniqueness — the prefixes on those variables can also help track where each bit came from. There's a bunch of extra identifiers in here that could probably be removed if the goal were maximum clarity (e.g. here, `i` is initialized to `rev_elem#2` which is just a binding for `filter_elem#6` which is just a binding for `tw_elem#10` which is itself a binding to `*it#16`), but it probably costs more compile time to remove the extra bindings than it costs to compile time.
+Some important points to note here right off the bat. You'll note that there are no `co_yield`s in the emitted code. Also the `break` that I had in the macro invocation turned into a `goto` to a new label that didn't used to exist either. You'll see lots of variables whose identifiers aren't really valid C++ identifiers, that's what `std::meta::unique_id()` produces in order to help ensure uniqueness — the prefixes on those variables can also help track where each bit came from. There's a bunch of extra identifiers in here that could probably be removed if the goal were maximum clarity (e.g. here, `i` is initialized to `rev_elem#2` which is just a binding for `filter_elem#6` which is just a binding for `tw_elem#10` which is itself a binding to `*it#16`) — we could collapse them all away too, but I'm keeping them in the post for clarity.
 
 And in terms of the resultant code structure — we see that the loop here is the right shape for reverse iteration: it's a while loop that decrements before dereferencing. The `take_while` search happens up front, and the `filter` turns into a simple `if`. Optimal.
 
-Now how do we actually _implement_ this? Let's start from the macro invocation side and work our way towards the rewriting the body.
+Now how do we actually _implement_ this? Let's start from the macro invocation side and work our way towards rewriting the body.
 
 ### Working our way outside in
 
@@ -194,7 +195,7 @@ __macro for_each_dir(direction dir, token_sequence head, token_sequence body) {
 `for_each_dir` is what the range adapters will actually call (as shown earlier), but `for_each_range` is what does the work. There are three cases here:
 
 1. the range type provides its own custom looping implementation, use that
-2. otherwise, if we're iterating forward, so write the usual forward loop
+2. otherwise, if we're iterating forward, write the usual forward loop
 3. otherwise, we're iterating in reverse, so write the correct reverse loop
 
 That looks like this:
@@ -244,7 +245,7 @@ __macro for_each_range(direction _dir,
 }
 ```
 
-The bottom two-thirds of the implementation here are, outside of the all the novelty with token sequences and `$`s, I think fairly straightforward. We evaluate the range argument, and iterate whichever way we need to, and the body ultimately evaluates the declaration and then the body. In these cases, we don't have to do anything special to handle the `body` having `break` or `continue` — since we're inside of a single loop, so they will just do the right thing.
+The bottom two-thirds of the implementation here are, outside of all the novelty with token sequences and `$`s, I think fairly straightforward. We evaluate the range argument, and iterate whichever way we need to, and the body ultimately evaluates the declaration and then the body. In these cases, we don't have to do anything special to handle the `body` having `break` or `continue` — since we're inside of a single loop, they will just do the right thing.
 
 > Already here we see one of the big open questions for this design — which is what to do about hygiene. In the previous post's implementation, I passed around the layer — so all the variables were named stuff like `r0`, `r1`, `r2`, etc. Here, I'm no longer doing that, and relying on `unique_id()` to give me unique names. That's because this token sequence model is very "what you write is what you get." The behavior of an injected identifier is the same as if you'd written that by hand. In other words, there is no *hygiene* in this direction.
 >
@@ -349,7 +350,7 @@ struct loop_traits<std::ranges::take_while_view<V, P>> {
         if (dir == direction::forward) {
             return ^^{
                 auto&& $pred = $self.pred();
-                iter::each_dir!($dir, auto&& $elem : $self.base(), {
+                iter::for_each_dir!($dir, auto&& $elem : $self.base(), {
                     if (!$pred($elem)) {
                         break;
                     }
@@ -377,26 +378,26 @@ struct loop_traits<std::ranges::take_while_view<V, P>> {
 
 Hopefully you get the idea. Which is that none of these customizations are actually all that complex. That shouldn't be surprising — internal iteration is fundamentally much simpler than external iteration. Imagine how much code it would take to support this using iterators?
 
-But the code we're generating so far has a `co_yield` in it. The code we're actually omitting needs to _not_ have `co_yield`, since we're not _really_ using C++20 coroutines. I just picked syntax that I thought was pretty. Plus, how can we properly handle `break` — which very much needs to `break` the _entire_ loop and not just the inner one, if what we have is `join_view`!
+But the code we're generating so far has a `co_yield` in it. The code we're actually emitting needs to _not_ have `co_yield`, since we're not _really_ using C++20 coroutines. I just picked syntax that I thought was pretty. Plus, how can we properly handle `break` — which very much needs to `break` the _entire_ loop and not just the inner one, if what we have is `join_view`!
 
-That's what `paste_yields()` is for. Its job is to take the `body` and replace the uses of `co_yield E;` with something that makes the actual loop structure work. So the first thing we would think to do is to replace `co_yield E;` with the statement:
+That's what `paste_yields()` is for. Its job is to take the `body` and replace the uses of `co_yield <E>;` with something that makes the actual loop structure work. So the first thing we would think to do is to replace `co_yield <E>;` with the statement:
 
 ```cpp
 {
-    $elem = E;
-    $body;
+    $elem = <E>;
+    $body
 }
 ```
 
-The problem with this approach is that it doesn't *necessarily* handle `continue` or `break` properly. I say necessary, because it actually could already handle both fine. Indeed, for `filter`, it's already correct. But for `join`, a `break` would only break out of the inner loop, not the outer loop.
+The problem with this approach is that it doesn't *necessarily* handle `continue` or `break` properly. I say necessarily, because it actually could already handle both fine. Indeed, for `filter`, when the base is a single loop, it's already correct. But for `join`, a `break` would only break out of the inner loop, not the outer loop.
 
 Let's do `continue` first, because it turns out that's very easy to handle. We just need to ensure that `$body` is in a loop:
 
 ```cpp
 {
-    $elem = E;
+    $elem = <E>;
     do {
-        $body;
+        $body
     } while(false);
 }
 ```
@@ -405,7 +406,7 @@ If you were wondering why the generated code I showed earlier had all these `do 
 
 `break` is much harder, for two reasons. First, we can't just leave `break;` by itself in the body, since now it would just `break` out of that loop we stuck in there, so it'd have the same meaning as `continue`, which makes it hard to differentiate between the two. There might be some clever approach to actually constructing this loop that helps you differentiate the cases, but in a way that would probably push the implementations of `join` and `concat` to have to manually handle control flow — which I don't really want to do. Instead, what we have to do is create a new label at the end of the loop and rewrite any `break;` that appears into a `goto $done;`. And make sure you don't inject the label if we don't actually need to.
 
-But second, okay, we know we need to rewrite the `break;` statements but... how do we know which `break`s are _this loop_ and which are some other loop that shows up in the body? Only way I think is to actually parse the body to keep track of whether we're in a loop (or switch), similar to how `balanced_split` keeps track of brackets.
+But second, okay, we know we need to rewrite the `break;` statements but... how do we know which `break`s are _this loop_ and which are some other loop that shows up in the body? Only way I think is to actually parse the body to keep track of whether we're in a loop (or switch), similar to how `balanced_find` keeps track of brackets.
 
 > Incidentally, Jai's approach to loop customization involves explicit `break` rewriting as a language feature. And also has loop direction as a first class loop feature.
 {:.prompt-info }
@@ -420,6 +421,7 @@ consteval auto paste_yields(token_sequence loop,
     auto done = unique_id("done");
     // find all the breaks and rewrite them into a goto
     // returning true if any were actually rewritten
+    // rewrite_breaks mutates body (if necessary)
     bool used_break = rewrite_breaks(body, ^^{ goto $done });
 
     token_sequence out;
@@ -449,13 +451,13 @@ consteval auto paste_yields(token_sequence loop,
 }
 ```
 
-Where `rewrite_breaks` is... well, it's pretty tedious. I don't think it's super interesting compared to everything else here, except to note that it's (a) doable (b) probably buggy and (c) surprisingly only about 100 lines of code.
+Where `rewrite_breaks` is... well, it's pretty tedious. I don't think it's super interesting compared to everything else here, except to note that it's (a) doable (b) definitely buggy and (c) surprisingly only about 100 lines of code.
 
-You can see the full implementation on, of course, [Compiler Explorer](https://compiler-explorer.com/z/1h13vYWTe). You can pass `-Xclang -ast-print` to [see the generated code](https://compiler-explorer.com/z/n8q3sKPMf) (you'll have to scroll way down though, it starts on line 79,974). The implementation of `rewrite_breaks` starts on line 44.
+You can see the full implementation on, of course, [Compiler Explorer](https://compiler-explorer.com/z/faEo1v3s1). You can pass `-Xclang -ast-print` to [see the generated code](https://compiler-explorer.com/z/z7ocdr1sE) (you'll have to scroll way down though, it starts on line 79,974). The implementation of `rewrite_breaks` starts on line 44.
 
 ### Disposition
 
-Now, as I mentioned earlier, it's very cool that this is implementable _at all_. I think it can easily lead to a lot of experimenting with new ideas, some of which could turn into very cool libraries. Surprisingly to me, the compile time for this isn't even all that bad. It's only about 3x worse than a regular range-based for loop! And given that it can be significantly more runtime-efficient, maybe that's not even all that bad a trade-off.
+Now, as I mentioned earlier, it's very cool that this is implementable _at all_. I think it can easily lead to a lot of experimenting with new ideas, some of which could turn into very cool libraries. Surprisingly to me, the compile time for this isn't even all that bad. The cost to compile a call to `iter::for_each!(...)` is only about 3x the cost of compiling a regular range-based for loop! And given that it can be significantly more runtime-efficient, maybe that's not even all that bad a trade-off.
 
 But also, it's kind of a ridiculous thing. So it might be nice to produce something... less ridiculous?
 
@@ -517,7 +519,7 @@ auto __body = [&](int&& __element) -> std::control_flow {
 > Notably, this is similar to the D language's `opApply` hook, which you can see [here](https://tour.dlang.org/tour/en/gems/opdispatch-opapply).
 {:.prompt-info}
 
-This isn't actually too dissimilar to the kinds of rewriting I walked through in the token sequence approach — but it has severe limitations, particularly in handle other control flow out of the loop body.
+This isn't actually too dissimilar to the kinds of rewriting I walked through in the token sequence approach — but it has severe limitations, particularly in handling other control flow out of the loop body.
 
 ### `operator for`
 
@@ -621,6 +623,6 @@ for_each!(int i : make_rng(), {
 
 And allowed me to implement a pretty involved transformation — rewriting a fake `co_yield` statement into an arbitrary loop body, and looking for a top-level `break` statement (accounting for enclosing loops!) and rewriting it into a `goto`. That's a very, very complicated solution, but it's actually, I think, within the realm of viability. At least for the more adventurous.
 
-But everything about that process could be done as a first-class language facility too, which I went ahead and implemented too, with the same approach of using `co_yield`, because I liked how it looked.
+But everything about that process could be done as a first-class language facility, which I went ahead and implemented too, with the same approach of using `co_yield`, because I liked how it looked.
 
 Now, whether `operator for` is something that will be considered as a viable language feature or not (and hopefully with a better solution for directionality), I think it's pretty clear that having a powerful enough token injection facility that allows for this sort of experimentation will really open the door for trying out new ideas and iterating on them. Who knows what people will come up with next.
