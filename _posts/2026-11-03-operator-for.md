@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "From Token Sequences to <code>operator for</code>"
-description: "Iterating Ranges, Insanely and Then Properly"
+description: "Iterating Ranges: Insanely and Then Properly"
 category: c++
 tags:
  - c++
@@ -13,7 +13,7 @@ pubdraft: yes
 
 A year and a half ago now, I wrote a post about [using token sequences to iterate ranges]({% post_url 2025-04-03-token-sequence-for %}). In that post, I talked about the overhead that certain range adaptors fundamentally have because they don't neatly fit into the regular C++ for loop (particularly `views::take_while` and `views::reverse`), how Tristan Brindle's Flux library addresses these limitations with its own `for_each` implementation that uses internal iteration to just do the optimal thing, and then I walked through an insane solution using token sequences with an early implementation of that feature that Daveed Vandevoorde provided in EDG.
 
-That token sequence implementation is old though. Since then, we've iterated on the token sequence injection proposal quite a bit, I have a new implementation up in Clang, so I wanted to revisit my implementation here. But I didn't just want to translate what I had before, that's pretty boring. So instead, I'm going to significantly up the insanity.
+That token sequence implementation is old though. Since then, we've iterated on the token sequence injection proposal quite a bit. We have a [new paper](https://wg21.link/p4380), with a new implementation up in Clang, so I wanted to revisit my implementation here. But I didn't just want to translate what I had before, that's pretty boring. So instead, I'm going to significantly up the insanity.
 
 > The point here isn't necessarily to say that what I'm going to present is actually a good idea for people to use in their code. But I think it's a good demonstration of what sorts of things might be possible, and the value that allowing these sorts of shenanigans can provide.
 {:.prompt-info}
@@ -162,7 +162,9 @@ auto &&r#1 = make_rng();
 done#3:
 ```
 
-Some important points to note here right off the bat. You'll note that there are no `co_yield`s in the emitted code. Also the `break` that I had in the macro invocation turned into a `goto` to a new label that didn't used to exist either. You'll see lots of variables whose identifiers aren't really valid C++ identifiers, that's what `std::meta::unique_id()` produces in order to help ensure uniqueness — the prefixes on those variables can also help track where each bit came from. There's a bunch of extra identifiers in here that could probably be removed if the goal were maximum clarity (e.g. here, `i` is initialized to `rev_elem#2` which is just a binding for `filter_elem#6` which is just a binding for `tw_elem#10` which is itself a binding to `*it#16`) — we could collapse them all away too, but I'm keeping them in the post for clarity.
+Some important points to note here right off the bat. You'll note that there are no `co_yield`s in the emitted code. Also the `break` that I had in the macro invocation turned into a `goto` to a new label that didn't used to exist either. You'll see lots of variables whose identifiers aren't really valid C++ identifiers, that's what `std::meta::unique_id()` produces in order to help ensure uniqueness — the prefixes on those variables can also help track where each bit came from. You might notice three new `do { ... } while (false)` loops that sprang forth into existence. I'll get to those.
+
+There's a bunch of extra identifiers in here that could probably be removed if the goal were maximum clarity (e.g. here, `i` is initialized to `rev_elem#2` which is just a binding for `filter_elem#6` which is just a binding for `tw_elem#10` which is itself a binding to `*it#16`) — we could collapse them all away too, but I'm keeping them in the post for clarity.
 
 And in terms of the resultant code structure — we see that the loop here is the right shape for reverse iteration: it's a while loop that decrements before dereferencing. The `take_while` search happens up front, and the `filter` turns into a simple `if`. Optimal.
 
@@ -428,7 +430,7 @@ consteval auto paste_yields(token_sequence loop,
     size_t i = 0;
     while (true) {
         size_t const next = loop.find(^^{ co_yield }, i);
-        out += loop.subseq(i, next);
+        out += loop.subseq(i, next - i);
         if (next == loop.npos) {
             break;
         }
@@ -457,7 +459,7 @@ You can see the full implementation on, of course, [Compiler Explorer](https://c
 
 ### Disposition
 
-Now, as I mentioned earlier, it's very cool that this is implementable _at all_. I think it can easily lead to a lot of experimenting with new ideas, some of which could turn into very cool libraries. Surprisingly to me, the compile time for this isn't even all that bad. The cost to compile a call to `iter::for_each!(...)` is only about 3x the cost of compiling a regular range-based for loop! And given that it can be significantly more runtime-efficient, maybe that's not even all that bad a trade-off.
+Now, as I mentioned earlier, it's very cool that this is implementable _at all_. I think it can easily lead to a lot of experimenting with new ideas, some of which could turn into very cool libraries. Surprisingly to me, the compile time for this isn't even all that bad. The cost to compile a call to `for_each!(...)` is only about 3x the cost of compiling a regular range-based for loop! And given that it can be significantly more runtime-efficient, maybe that's not even all that bad a trade-off.
 
 But also, it's kind of a ridiculous thing. So it might be nice to produce something... less ridiculous?
 
@@ -566,11 +568,11 @@ public:
 
 That is, writing the exact same code, with the very same `co_yield` statement, just without any token sequence stuff or interpolation in the way. Well, it's not _quite_ exactly the same, since there is only one direction in the above (forward, always), I'll get to that in a bit. But other than that, this is still a `co_yield` that's not in a C++20 coroutine.
 
-How does this work? Well, basically the same way as the token sequence approach: the body of the user's for loop is parsed and the binding is substituted into any `co_yield` statements. Except this works much better because it's a real compiler doing it, that really knows how to parse code. And because we're rewriting the user's loop into other loops, there is no issue with proper handling of other control flow like `return` and coroutine support stuff.
+How does this work? Well, basically the same way as the token sequence approach: the body of the user's for loop is parsed and the binding is substituted into any `co_yield` statements. Except this works much better because it's a real compiler doing it, that really knows how to parse code. And because we're rewriting the user's loop into other loops, there is no issue with proper handling of other control flow like `return` and coroutine support stuff — even if the body of the loop itself contains a `co_yield`, there's no issue there, everything just works.
 
 Tristan threw together a bunch of flux adapters very quickly using this approach, since it turns out that internal iteration is much, much, much easier to implement than anything else, so you can see how it optimizes [very well](https://compiler-explorer.com/z/d9T9MYx3E) too.
 
-Handling directionality, though, is a little tricky. Because the only hook for this is a range-based for loop, and our loop doesn't have a place to mark direction, and I don't think adding one like `for<D>(...)` is a good idea... the only place to control direction is via the type. This part of the solution ends up being much more tedious than the token sequence approach since you have to make a separate overload entirely. For `join`, that looks like this:
+Handling directionality, though, is a little tricky. Because the only hook for this is a range-based for loop, and our loop doesn't have a place to mark direction, and I don't think adding one (something like `for<D>(int x : r) { ... }`? Not sure where else to put it) is a good idea... the only place to control direction is via the type. This part of the solution ends up being much more tedious than the token sequence approach since you have to make a separate overload entirely. For `join`, that looks like this:
 
 ```cpp
 friend operator for(backward_t<join_view> b) {
