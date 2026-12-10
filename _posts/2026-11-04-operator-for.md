@@ -8,6 +8,7 @@ tags:
  - c++29
  - ranges
  - reflection
+ - injection
 ---
 
 A year and a half ago now, I wrote a post about [using token sequences to iterate ranges]({% post_url 2025-04-03-token-sequence-for %}). In that post, I talked about the overhead that certain range adaptors fundamentally have because they don't neatly fit into the regular C++ for loop (particularly `views::take_while` and `views::reverse`), how Tristan Brindle's Flux library addresses these limitations with its own `for_each` implementation that uses internal iteration to just do the optimal thing, and then I walked through an insane solution using token sequences with an early implementation of that feature that Daveed Vandevoorde provided in EDG.
