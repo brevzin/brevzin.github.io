@@ -352,7 +352,7 @@ namespace Range {
 
 </details>
 
-<br/>Let's go through all of the pieces here in some semblance of order.
+Let's go through all of the pieces here in some semblance of order.
 
 ### Associated Types
 

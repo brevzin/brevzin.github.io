@@ -8,4 +8,22 @@
 ';
 
 /* append your custom style below */
-@use "addon/prism"
+@use "addon/prism";
+
+details {
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--main-border-color);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--heading-color);
+  }
+
+  &[open] summary {
+    margin-bottom: 0.75rem;
+  }
+}
