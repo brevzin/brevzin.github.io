@@ -14,7 +14,7 @@ pubdraft: yes
 
 This post has two origin stories.
 
-Andrei Alexandrescu gave a keynote at ACCU this year entitled [The Next 20 Weeks of Systems Engineering](https://www.youtube.com/watch?v=-RWdevA0gWI), where he talks about the importance of software abstraction as the age of AI-generated code. That got me thinking about being able to create the right tools that let us create better abstractions.
+Andrei Alexandrescu gave a keynote at ACCU this year entitled [The Next 20 Weeks of Systems Engineering](https://www.youtube.com/watch?v=-RWdevA0gWI), where he talks about the importance of software abstraction in the age of AI-generated code. That got me thinking about being able to create the right tools that let us create better abstractions.
 
 And during the WG21 meeting in Búzios in November, there was an example that kept getting brought up in the context of discussing what to do about Contracts: how Concepts got removed from what eventually became C++11, and were added back into C++20, and that this was a success story that everybody is happy with. Well, except me. I'm not particularly happy about this story, since the Concepts we got in C++20 are a significantly reduced feature from what they originally aspired to be, even after you account for removing definition checking. The Concepts we ended up with *are* simpler — but they accomplish this by way of simply punting all the interesting generic programming problems onto the programmer to deal with themselves.
 
@@ -51,7 +51,7 @@ trait!(Range) {
 }
 ```
 
-Let's get some observations out of the way first. Yes, that is the actual-compiling syntax for this macro. I'll share a link to demonstrate this later. This despite the fact that the stuff between the braces is not valid C++ syntax in of itself. You can't just write `typename iterator;` and the definition of `empty()` uses `self` which isn't actually a parameter. But that's okay, the point is to be able to provide a nice, convenient, and expressive layer for us to generate the code we need to do. The benefit of token macros is that we don't need to change the language to do this, we can just choose language that is suitable for our problem.
+Let's get some observations out of the way first. Yes, that is the actual-compiling syntax for this macro. I'll share a link to demonstrate this later. This despite the fact that the stuff between the braces is not valid C++ syntax in and of itself. You can't just write `typename iterator;` and the definition of `empty()` uses `self` which isn't actually a parameter. But that's okay, the point is to be able to provide a nice, convenient, and expressive layer for us to generate the code we need to do. The benefit of token macros is that we don't need to change the language to do this, we can just choose language that is suitable for our problem.
 
 Before getting into what actual code this generates, let's talk about how you would use it. There are three kinds of declarations (~ish?) that you can use in a `trait`:
 
@@ -109,7 +109,7 @@ struct Range::impl<T[N]> {
 
 Explicit conformance is *exclusive*. If `Range::impl<T>` exists, that's the only place we look, we never consider `T`'s own member functions.
 
-> This also demonstrates how I'm approach what I'll call "the `const` problem". One of the problems I've always been stuck on a bit is the question of how actually do you handle `const` when it comes to conformance. There are situations where you have some concept `C` that either `T` and `T const` both implement the same way, both implement *differently*, or only `T` implements it. What's the right syntax in the concept declaration to express this, and what's the right syntax in the concept conformance to minimize the tedium for class authors?
+> This also demonstrates how I'm approaching what I'll call "the `const` problem". One of the problems I've always been stuck on a bit is the question of how actually do you handle `const` when it comes to conformance. There are situations where you have some concept `C` that either `T` and `T const` both implement the same way, both implement *differently*, or only `T` implements it. What's the right syntax in the concept declaration to express this, and what's the right syntax in the concept conformance to minimize the tedium for class authors?
 >
 > In this case, signatures are declared using regular member function syntax, and conformance is checked by adding the `const`-ness of the object with the `const`-ness of the member function. So `Range::models<T>` will look for non-const `begin` but `Range::models<T const>` will look for a const `begin`. There are some nice consequences here, like `Range::iterator<V const>` just does the right thing without needing `const_iterator`, and non-const-iterable views don't need any special casing.
 {:.prompt-info}
@@ -159,6 +159,9 @@ I've hinted at what all `trait!(Range) { ... }` is actually generating for us: a
 I added a new flag, `-fdump-macro-expansions`, that is trying to be an approximation of Rust's `cargo expand`. It's not as easy, because doing macro expansion in the C++ model I'm developing actually requires compilation in a way that Rust expansion does not, so depending on why your macro is broken, you may not be able to get a dump. But I've found it pretty helpful so far.
 
 In any case, for completeness, here's what the `Range` expansion dumps right now. Although, fair warning, it's not super legible in this form, and some aspects might not even make sense at all before I explain them. But it _is_ just C++ code that we're generating, nothing magical. Also our 14 line definition generates a 183-line collection of utilities, so it's pretty compact.
+
+<details markdown="1">
+<summary>Full generated code for <code>Range</code> (183 lines)</summary>
 
 ```cpp
 namespace Range {
@@ -347,14 +350,16 @@ namespace Range {
 ```
 {: .line-numbers }
 
-Let's go through all of the pieces here in some semblance of order.
+</details>
+
+<br/>Let's go through all of the pieces here in some semblance of order.
 
 ### Associated Types
 
 The alias templates are all defined the same way, so we'll start there:
 
 ```cpp
-struct Range {
+namespace Range {
     using __self = Range;
     static consteval auto __desc() -> ::traits::detail::desc;
 
@@ -378,7 +383,7 @@ struct Range {
 
 This is probably... not super illuminating. Now one of my goals of this whole exercise was just to see if it worked at all. But another was to actually try to compile quickly. What `__resolved` is doing above is doing all the associated type resolution in one go, which everyone else just refers into. `__resolved` is a `traits::detail::cached_resolution<3>` which is basically a `array<info, 3>`. I'll get into how we resolve shortly.
 
-Here, `Range::ref<S>` is what `Range::as` returns, that was the opt-in approach to sort, of kind of, definition checking that I mentioned. So now we know that
+Here, `Range::ref<S>` is what `Range::as` returns, that was the opt-in approach to sort of, kind of, definition checking that I mentioned. So now we know that
 
 ```cpp
 Range::iterator<R>
@@ -401,7 +406,7 @@ Clear? Clear.
 Don't worry, I'll walk through the process here. Resolving `Range` for a type `T` involves walking through each of our associated types (we have three) and attempting to resolve all three. If any fail, the whole resolution fails.
 
 1. If `Range::impl<T>` is a complete type, and `Range::impl<T>::iterator` is a type, then that's our association.
-2. Otherwise, if we can deduce an associated type from a function, we try to do that. We can deduce `iterator` from `auto begin() -> iterator`, so if pick the correct `begin()` (the one in the `impl` if there is an `impl`, otherwise the one in `T`) and use its return type.
+2. Otherwise, if we can deduce an associated type from a function, we try to do that. We can deduce `iterator` from `auto begin() -> iterator`, so we pick the correct `begin()` (the one in the `impl` if there is an `impl`, otherwise the one in `T`) and use its return type.
 3. Otherwise, if we can't deduce, and the type is named in `T`, use that.
 4. Otherwise, if the type has a default value, then we use that.
 5. If we've made it this far and have fixed all of our associations, then we run through the additional requirements we have (e.g. in this case, `requires std::input_or_output_iterator<iterator>`)
@@ -410,7 +415,7 @@ Checking to see if `Range::impl<T>` is a complete type and, if so, if it has a m
 
 ### Associated Type Deduction
 
-For every associated function, we generate something of a deduction guide as possible. Our first associated function returns `iterator` (`auto begin() -> iterator`), so its generated block looks like this (formatted a little for readability):
+For every associated function, we generate something of a deduction guide. Our first associated function returns `iterator` (`auto begin() -> iterator`), so its generated block looks like this (formatted a little for readability):
 
 ```cpp
 template <class iterator = traits::_assoc<0>,
@@ -628,9 +633,9 @@ namespace Range {
         struct ref {
             S* __p;
 
-            using iterator   = [: __resolved<S>.assoc[0] :]
-            using sentinel   = [: __resolved<S>.assoc[1] :]
-            using value_type = [: __resolved<S>.assoc[2] :]
+            using iterator   = [: __resolved<S>.assoc[0] :];
+            using sentinel   = [: __resolved<S>.assoc[1] :];
+            using value_type = [: __resolved<S>.assoc[2] :];
 
             auto begin() const -> iterator {
                 return __trait::__dispatch_begin(*__p);
@@ -641,7 +646,7 @@ namespace Range {
             }
 
             auto empty() const -> bool {
-                return __trait::_dispatch_empty(*__p);
+                return __trait::__dispatch_empty(*__p);
             }
 
             auto __default_empty(this auto&& self) -> bool {
@@ -716,7 +721,7 @@ Neat.
 
 ## Where Are We Now
 
-I've shown that with the code injection design I have so far, I can create a library that has a pretty nice DSL for generating a real interface in the style of Rust Traits or Swift Protocols. Of course it's not quite as nice in terms of language facilities, but it does give a lot in terms of library utilities using pretty nice syntax. I showed a few examples so far:
+Let's get back to my `Range` trait. It's 14 lines of code (if you include the newlines and `}`s):
 
 ```cpp
 trait!(Range) {
@@ -733,17 +738,17 @@ trait!(Range) {
         return self.begin() == self.end();
     }
 }
-
-trait!(RustIterator) {
-    typename Item;
-    auto next() -> std::optional<Item>;
-}
-
-trait!(Predicate<class Arg>) {
-    auto operator()(Arg) const -> bool;
-}
 ```
+{: .line-numbers }
 
-I haven't shown how `trait!` actually generates the code that I showed it to generate, but in some sense that part is kind of uninteresting. Or rather, it's the right area to focus on when it comes to improving the generation capabilities — iterating on the right API, making sure it's as efficient as possible, and so forth. And that's what I'm spending a lot of time on.
+For those fourteen lines, we got: a concept, three associated type aliases, three customization point objects, the ability to have either structural conformance or exclusive explicit conformance, overridable defaults, return-type coercion, and a minimal-interface proxy. All in one place where a reader can actually see the whole picture at a glance.
 
-But when it comes to trying to determine whether this is a useful feature to build powerful abstractions with clear syntax directly suited to the problem? I'd say this gets there.
+Now, is it as nice as Rust Traits or Swift Protocols? No. Hardly.
+
+But that's kind of the point, and it continues the point that I made in [the `operator for` post]({% post_url 2026-11-04-operator-for %}). C++20 Concepts gave us a minimal version and punted associated types, customization points, and conformance onto library authors to reinvent poorly by hand. With token injection, we don't have to wait for somebody to invest the time and effort to propose a new trait feature for C++ and try to ship it in a working compiler. We can experiment and build our own abstractions ourselves.
+
+That brings me back to Andrei's keynote. If the future really is more code written faster, then the abstractions we are able to produce matter more than ever. A 14-line `trait!` declaration becomes the source of truth for all these disparate utilities, that makes it easier for generic code to be more consistent. And that's _just_ traits, a fairly small library (it's only about 1100 lines of code), imagine the same pattern applied to other problems in other domains.
+
+Now... I haven't shown how `trait!` itself is implemented. How do we parse this not-actually-but-almost-C++ in C++? That part is interesting, sure, but it's mostly about iterating on the token injection API and making sure it's clean and fast. That's where I'm spending a lot of time now. The real question was always whether token sequence injection is actually worth the complexity: whether it lets us build genuinely _better syntax_ suited to the problem.
+
+I would say, so far, the answer is pretty clearly yes.
