@@ -360,25 +360,26 @@ The alias templates are all defined the same way, so we'll start there:
 
 ```cpp
 namespace Range {
-    using __self = Range;
-    static consteval auto __desc() -> ::traits::detail::desc;
+    struct __trait {
+        static consteval auto __desc() -> ::traits::detail::desc;
 
-    template <class S>
-    static constexpr auto __resolved =
-        ::traits::detail::resolve_cached<3>(dealias(^^__self), ^^S, __desc());
+        template <class S>
+        static constexpr auto __resolved =
+            ::traits::detail::resolve_cached<3>(dealias(^^__self), ^^S, __desc());
 
-    template <class S> struct ref {
-        using iterator   = [: __resolved<S>.assoc[0] :];
-        using sentinel   = [: __resolved<S>.assoc[1] :];
-        using value_type = [: __resolved<S>.assoc[2] :];
+        template <class S> struct ref {
+            using iterator   = [: __resolved<S>.assoc[0] :];
+            using sentinel   = [: __resolved<S>.assoc[1] :];
+            using value_type = [: __resolved<S>.assoc[2] :];
 
-         // ...
+            // ...
+        };
     };
 
     template <class R> using iterator = ref<std::remove_reference_t<R>>::iterator;
     template <class R> using sentinel = ref<std::remove_reference_t<R>>::sentinel;
     template <class R> using value_type = ref<std::remove_reference_t<R>>::value_type;
-};
+}
 ```
 
 This is probably... not super illuminating. Now one of my goals of this whole exercise was just to see if it worked at all. But another was to actually try to compile quickly. What `__resolved` is doing above is doing all the associated type resolution in one go, which everyone else just refers into. `__resolved` is a `traits::detail::cached_resolution<3>` which is basically a `array<info, 3>`. I'll get into how we resolve shortly.
@@ -747,7 +748,7 @@ Now, is it as nice as Rust Traits or Swift Protocols? No. Hardly.
 
 But that's kind of the point, and it continues the point that I made in [the `operator for` post]({% post_url 2026-11-04-operator-for %}). C++20 Concepts gave us a minimal version and punted associated types, customization points, and conformance onto library authors to reinvent poorly by hand. With token injection, we don't have to wait for somebody to invest the time and effort to propose a new trait feature for C++ and try to ship it in a working compiler. We can experiment and build our own abstractions ourselves.
 
-That brings me back to Andrei's keynote. If the future really is more code written faster, then the abstractions we are able to produce matter more than ever. A 14-line `trait!` declaration becomes the source of truth for all these disparate utilities, that makes it easier for generic code to be more consistent. And that's _just_ traits, a fairly small library (it's only about 1100 lines of code), imagine the same pattern applied to other problems in other domains.
+That brings me back to Andrei's keynote. If the future really is more code written faster, then the abstractions we are able to produce matter more than ever. A 14-line `trait!` declaration becomes the source of truth for all these disparate utilities, which makes it easier for generic code to be more consistent. And that's _just_ traits, a fairly small library (it's only about 1100 lines of code). Imagine the same pattern applied to other problems in other domains.
 
 Now... I haven't shown how `trait!` itself is implemented. How do we parse this not-actually-but-almost-C++ in C++? That part is interesting, sure, but it's mostly about iterating on the token injection API and making sure it's clean and fast. That's where I'm spending a lot of time now. The real question was always whether token sequence injection is actually worth the complexity: whether it lets us build genuinely _better syntax_ suited to the problem.
 
