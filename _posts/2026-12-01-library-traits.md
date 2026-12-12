@@ -46,12 +46,12 @@ trait!(Range) {
     auto begin() -> iterator;
     auto end() -> sentinel;
     auto empty() -> bool {
-        return self.begin() == self.end();
+        return begin() == end();
     }
 }
 ```
 
-Let's get some observations out of the way first. Yes, that is the actual-compiling syntax for this macro. I'll share a link to demonstrate this later. This despite the fact that the stuff between the braces is not valid C++ syntax in and of itself. You can't just write `typename iterator;` and the definition of `empty()` uses `self` which isn't actually a parameter. But that's okay, the point is to be able to provide a nice, convenient, and expressive layer for us to generate the code we need to do. The benefit of token macros is that we don't need to change the language to do this, we can just choose language that is suitable for our problem.
+Let's get some observations out of the way first. Yes, that is the actual-compiling syntax for this macro. I'll share a link to demonstrate this later. This despite the fact that the stuff between the braces is not valid C++ syntax in and of itself. You can't just write `typename iterator;` for instance (although this was the original C++0x concepts syntax). But that's okay, the point is to be able to provide a nice, convenient, and expressive layer for us to generate the code we need to do. The benefit of token macros is that we don't need to change the language to do this, we can just choose language that is suitable for our problem.
 
 Before getting into what actual code this generates, let's talk about how you would use it. There are three kinds of declarations (~ish?) that you can use in a `trait`:
 
@@ -131,7 +131,32 @@ struct Implicit {
 
 Then `Implicit` does satisfy `RustIterator::models` and `RustIterator::Item<Implicit>` is `int`.
 
-Lastly, this library presents with something of a mechanism for definition checking (~ish), allowing you to write:
+Lastly, this library presents with something of a mechanism for definition checking (~ish). It generates a class template `Ranges::ref<S>`, which looks like this:
+
+```cpp
+namespace Range {
+    template <class S>
+    struct ref {
+        S* __p;
+
+        using iterator = /* ... */;
+        using sentinel = /* ... */;
+        using value_type = /* ... */;
+
+        auto begin() const -> iterator;
+        auto end() const -> sentinel;
+        auto empty() const -> bool;
+    };
+
+    template <class S>
+    concept models = /* ... */;
+
+    template <models S>
+    auto as(S& s) -> ref<S>;
+}
+```
+
+`Range::ref` — which, as you can see, you can get via `Range::as(r)` — gives you a (non type-erased) type with the minimal signature of `Range`. `r.begin()` and `r.end()` do the right thing for the type — they  might invoke the member functions if `R` implicitly satisfies `Range`, or they might go through the `impl` block if one was explicitly provided. But this'll work for C arrays once we opted them in. So you can use it like this:
 
 ```cpp
 template <Range::models R>
@@ -146,7 +171,7 @@ auto f(R&& _r) -> void {
 }
 ```
 
-Here, `Range::as(_r)` gives you a (non type-erased) type with the minimal signature of `Range`. `r.begin()` and `r.end()` do the right thing for the type — they might invoke the member functions if `R` implicitly satisfies `Range`, or they might go through the `impl` block if one was explicitly provided. But this'll work for C arrays once we opted them in. The C++20 analogue would just be using `std::ranges::begin` and `std::ranges::end`, or using `views::all` to give you a type with the right interface.
+The C++20 analogue would just be using `std::ranges::begin` and `std::ranges::end`, or using `views::all` to give you a type with the right interface.
 
 I'll get into how all of this works next.
 
@@ -154,14 +179,14 @@ I'll get into how all of this works next.
 
 I've hinted at what all `trait!(Range) { ... }` is actually generating for us: a concept, associated alias templates for our various types, customization point objects, the ability to have structural or explicit conformance, and the actual trait definition has two things that look like overridable defaults. But I think it's about time to talk about what exactly we're generating.
 
-[To the compiler explorer!](https://compiler-explorer.com/z/WbK3Kxaen)
+[To the compiler explorer!](https://compiler-explorer.com/z/qx658nez6)
 
 I added a new flag, `-fdump-macro-expansions`, that is trying to be an approximation of Rust's `cargo expand`. It's not as easy, because doing macro expansion in the C++ model I'm developing actually requires compilation in a way that Rust expansion does not, so depending on why your macro is broken, you may not be able to get a dump. But I've found it pretty helpful so far.
 
 In any case, for completeness, here's what the `Range` expansion dumps right now. Although, fair warning, it's not super legible in this form, and some aspects might not even make sense at all before I explain them. But it _is_ just C++ code that we're generating, nothing magical. Also our 14 line definition generates a 183-line collection of utilities, so it's pretty compact.
 
 <details markdown="1">
-<summary>Full generated code for <code>Range</code> (183 lines)</summary>
+<summary>Full generated code for <code>Range</code> (168 lines)</summary>
 
 ```cpp
 namespace Range {
@@ -181,10 +206,7 @@ namespace Range {
     template < class iterator , class sentinel , class value_type> static constexpr bool __requires_0 = std::input_or_output_iterator<iterator>;
     template < class iterator , class sentinel , class value_type> static constexpr bool __requires_1 = std::sentinel_for<sentinel, iterator>;
     template < class iterator , class sentinel> using __assoc_default_value_type = std::iter_value_t<iterator>;
-    template < class iterator , class sentinel> static constexpr bool __has_assoc_default_value_type = requires {
-      typename __assoc_default_value_type< iterator , sentinel>;
-    };
-    template < class iterator = ::traits::_assoc<0> , class sentinel = ::traits::_assoc<1> , class value_type = ::traits::_assoc<2> > static consteval auto __deduce_impl_0(::std::type_identity< iterator>) -> ::std::vector<::std::meta::info> {
+    template < class iterator = ::traits::_assoc<0> , class sentinel = ::traits::_assoc<1> , class value_type = ::traits::_assoc<2> > static consteval auto __deduce_impl_0(::std::type_identity<iterator>) -> ::std::vector<::std::meta::info> {
       return { ^^ iterator , ^^ sentinel , ^^ value_type };
     }
     static consteval auto __deduce_impl_0(...) -> ::std::vector<::std::meta::info> {
@@ -192,28 +214,21 @@ namespace Range {
     }
     template <class Actual> static constexpr auto __deduce_0 = __deduce_impl_0(::std::type_identity<Actual>{});
     template <class O, class... A> requires (__has_impl<O> ? requires(O&& o, A&&... a) {
-      impl<::traits::base_t<O>>:: begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
+      impl<::traits::base_t<O>>::begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
     }
     : requires(O&& o, A&&... a) {
-      static_cast<O&&>(o). begin(static_cast<A&&>(a)...);
+      static_cast<O&&>(o).begin(static_cast<A&&>(a)...);
     }
     ) static constexpr auto __custom_begin(O&& o, A&&... a) -> decltype(auto) {
       if constexpr (__has_impl<O>) {
-        return impl<::traits::base_t<O>>:: begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
+        return impl<::traits::base_t<O>>::begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
       }
       else {
-        return static_cast<O&&>(o). begin(static_cast<A&&>(a)...);
+        return static_cast<O&&>(o).begin(static_cast<A&&>(a)...);
       }
     }
     template <class O, class... A> using __result_begin = decltype(__custom_begin(std::declval<O>(), std::declval<A>()...));
-    template <class O, class... A> static constexpr bool __viable_begin = requires {
-      __custom_begin(std::declval<O>(), std::declval<A>()...);
-    };
-    static constexpr bool __has_default_begin = false;
-    template <class O, class... A> requires __viable_begin<O, A...> static constexpr auto __dispatch_begin(O&& o, A&&... a) -> decltype(auto) {
-      return __custom_begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
-    }
-    template < class iterator = ::traits::_assoc<0> , class sentinel = ::traits::_assoc<1> , class value_type = ::traits::_assoc<2> > static consteval auto __deduce_impl_1(::std::type_identity< sentinel>) -> ::std::vector<::std::meta::info> {
+    template < class iterator = ::traits::_assoc<0> , class sentinel = ::traits::_assoc<1> , class value_type = ::traits::_assoc<2> > static consteval auto __deduce_impl_1(::std::type_identity<sentinel>) -> ::std::vector<::std::meta::info> {
       return { ^^ iterator , ^^ sentinel , ^^ value_type };
     }
     static consteval auto __deduce_impl_1(...) -> ::std::vector<::std::meta::info> {
@@ -221,28 +236,21 @@ namespace Range {
     }
     template <class Actual> static constexpr auto __deduce_1 = __deduce_impl_1(::std::type_identity<Actual>{});
     template <class O, class... A> requires (__has_impl<O> ? requires(O&& o, A&&... a) {
-      impl<::traits::base_t<O>>:: end(static_cast<O&&>(o), static_cast<A&&>(a)...);
+      impl<::traits::base_t<O>>::end(static_cast<O&&>(o), static_cast<A&&>(a)...);
     }
     : requires(O&& o, A&&... a) {
-      static_cast<O&&>(o). end(static_cast<A&&>(a)...);
+      static_cast<O&&>(o).end(static_cast<A&&>(a)...);
     }
     ) static constexpr auto __custom_end(O&& o, A&&... a) -> decltype(auto) {
       if constexpr (__has_impl<O>) {
-        return impl<::traits::base_t<O>>:: end(static_cast<O&&>(o), static_cast<A&&>(a)...);
+        return impl<::traits::base_t<O>>::end(static_cast<O&&>(o), static_cast<A&&>(a)...);
       }
       else {
-        return static_cast<O&&>(o). end(static_cast<A&&>(a)...);
+        return static_cast<O&&>(o).end(static_cast<A&&>(a)...);
       }
     }
     template <class O, class... A> using __result_end = decltype(__custom_end(std::declval<O>(), std::declval<A>()...));
-    template <class O, class... A> static constexpr bool __viable_end = requires {
-      __custom_end(std::declval<O>(), std::declval<A>()...);
-    };
-    static constexpr bool __has_default_end = false;
-    template <class O, class... A> requires __viable_end<O, A...> static constexpr auto __dispatch_end(O&& o, A&&... a) -> decltype(auto) {
-      return __custom_end(static_cast<O&&>(o), static_cast<A&&>(a)...);
-    }
-    template < class iterator = ::traits::_assoc<0> , class sentinel = ::traits::_assoc<1> , class value_type = ::traits::_assoc<2> > static consteval auto __deduce_impl_2(::std::type_identity< bool>) -> ::std::vector<::std::meta::info> {
+    template < class iterator = ::traits::_assoc<0> , class sentinel = ::traits::_assoc<1> , class value_type = ::traits::_assoc<2> > static consteval auto __deduce_impl_2(::std::type_identity<bool>) -> ::std::vector<::std::meta::info> {
       return { ^^ iterator , ^^ sentinel , ^^ value_type };
     }
     static consteval auto __deduce_impl_2(...) -> ::std::vector<::std::meta::info> {
@@ -250,26 +258,25 @@ namespace Range {
     }
     template <class Actual> static constexpr auto __deduce_2 = __deduce_impl_2(::std::type_identity<Actual>{});
     template <class O, class... A> requires (__has_impl<O> ? requires(O&& o, A&&... a) {
-      impl<::traits::base_t<O>>:: empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
+      impl<::traits::base_t<O>>::empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
     }
     : requires(O&& o, A&&... a) {
-      static_cast<O&&>(o). empty(static_cast<A&&>(a)...);
+      static_cast<O&&>(o).empty(static_cast<A&&>(a)...);
     }
     ) static constexpr auto __custom_empty(O&& o, A&&... a) -> decltype(auto) {
       if constexpr (__has_impl<O>) {
-        return impl<::traits::base_t<O>>:: empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
+        return impl<::traits::base_t<O>>::empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
       }
       else {
-        return static_cast<O&&>(o). empty(static_cast<A&&>(a)...);
+        return static_cast<O&&>(o).empty(static_cast<A&&>(a)...);
       }
     }
     template <class O, class... A> using __result_empty = decltype(__custom_empty(std::declval<O>(), std::declval<A>()...));
-    template <class O, class... A> static constexpr bool __viable_empty = requires {
-      __custom_empty(std::declval<O>(), std::declval<A>()...);
-    };
-    static constexpr bool __has_default_empty = true;
     template <class O, class... A> static constexpr auto __dispatch_empty(O&& o, A&&... a) -> decltype(auto) {
-      if constexpr (__viable_empty<O, A...>) {
+      if constexpr (requires {
+        __custom_empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
+      }
+      ) {
         return __custom_empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
       }
       else {
@@ -284,59 +291,62 @@ namespace Range {
       using sentinel = typename [: __resolved<S>.assoc[1] :];
       using value_type = typename [: __resolved<S>.assoc[2] :];
       constexpr auto begin() const -> iterator {
-        return __trait::__dispatch_begin( static_cast< S &>(*__p));
+        return __trait::__custom_begin( static_cast< S &>(*__p));
       }
       constexpr auto end() const -> sentinel {
-        return __trait::__dispatch_end( static_cast< S &>(*__p));
+        return __trait::__custom_end( static_cast< S &>(*__p));
       }
       constexpr auto empty() const -> bool {
         return __trait::__dispatch_empty( static_cast< S &>(*__p));
       }
-      constexpr auto __default_empty( this auto&& self) -> bool {
-        return self.begin() == self.end();
+      constexpr auto __default_empty() const -> bool {
+        return begin() == end();
       }
     };
     template <class S> static constexpr bool __satisfied = (__resolved<S>.error == nullptr);
   };
-  template <class S> concept has_associated_type_iterator = (__trait::template __resolved<S>.assoc[0] != ::std::meta::info{});
-  template <class S> requires has_associated_type_iterator<S> using __assoc_iterator = typename [: __trait::template __resolved<S>.assoc[0] :];
-  template <class S> concept has_associated_type_sentinel = (__trait::template __resolved<S>.assoc[1] != ::std::meta::info{});
-  template <class S> requires has_associated_type_sentinel<S> using __assoc_sentinel = typename [: __trait::template __resolved<S>.assoc[1] :];
-  template <class S> concept has_associated_type_value_type = (__trait::template __resolved<S>.assoc[2] != ::std::meta::info{});
-  template <class S> requires has_associated_type_value_type<S> using __assoc_value_type = typename [: __trait::template __resolved<S>.assoc[2] :];
-  template <class S, class iterator , class sentinel , class value_type> concept __models_detail = ( std::input_or_output_iterator<iterator>) && ( std::sentinel_for<sentinel, iterator>) && ::std::convertible_to< typename __trait::template __result_begin< S &>, iterator> && ::std::convertible_to< typename __trait::template __result_end< S &>, sentinel> && (! __trait::template __viable_empty< S &> || ::std::convertible_to< typename __trait::template __result_empty< S &>, bool>);
-  template <class S> concept __models = (! __trait::template __has_impl<S> || requires( S & self) {
-    impl<::traits::base_t<S>>:: begin( static_cast< S &>(self));
+  template < class S> concept has_associated_type_iterator = ( __trait::template __resolved<S>.assoc[0] != ::std::meta::info{});
+  template < class S> requires has_associated_type_iterator< S> using __assoc_iterator = typename [: __trait::template __resolved<S>.assoc[0] :];
+  template < class S> concept has_associated_type_sentinel = ( __trait::template __resolved<S>.assoc[1] != ::std::meta::info{});
+  template < class S> requires has_associated_type_sentinel< S> using __assoc_sentinel = typename [: __trait::template __resolved<S>.assoc[1] :];
+  template < class S> concept has_associated_type_value_type = ( __trait::template __resolved<S>.assoc[2] != ::std::meta::info{});
+  template < class S> requires has_associated_type_value_type< S> using __assoc_value_type = typename [: __trait::template __resolved<S>.assoc[2] :];
+  template < class S , class iterator , class sentinel , class value_type> concept __models_detail = ( std::input_or_output_iterator<iterator>) && ( std::sentinel_for<sentinel, iterator>) && ::std::convertible_to< typename __trait::template __result_begin< S &>, iterator> && ::std::convertible_to< typename __trait::template __result_end< S &>, sentinel> && (!requires {
+    typename __trait::template __result_empty< S &>;
+  }
+  || ::std::convertible_to< typename __trait::template __result_empty< S &>, bool>);
+  template < class S> concept __models = (! __trait::template __has_impl<S> || requires( S & self) {
+    impl< ::traits::base_t<S> >::begin( static_cast< S &>(self));
   }
   ) && ( __trait::template __has_impl<S> || requires( S & self) {
-    self. begin();
+    self.begin();
   }
   ) && (! __trait::template __has_impl<S> || requires( S & self) {
-    impl<::traits::base_t<S>>:: end( static_cast< S &>(self));
+    impl< ::traits::base_t<S> >::end( static_cast< S &>(self));
   }
   ) && ( __trait::template __has_impl<S> || requires( S & self) {
-    self. end();
+    self.end();
   }
-  ) && has_associated_type_iterator<S> && has_associated_type_sentinel<S> && has_associated_type_value_type<S> && __models_detail<S, __assoc_iterator<S> , __assoc_sentinel<S> , __assoc_value_type<S> >;
-  template <class T> concept models = __models<std::remove_reference_t<T>>;
-  template <class T> consteval auto check() -> bool {
+  ) && has_associated_type_iterator< S> && has_associated_type_sentinel< S> && has_associated_type_value_type< S> && __models_detail< S , __assoc_iterator< S> , __assoc_sentinel< S> , __assoc_value_type< S> >;
+  template < class T> concept models = __models< std::remove_reference_t<T> >;
+  template < class T> consteval auto check() -> bool {
     return ::traits::detail::check_cached( __trait::template __resolved<std::remove_reference_t<T>>.error);
   }
-  template <models T> constexpr auto as(T& t) -> __trait::ref<T> {
+  template <models T> constexpr auto as(T& t) -> typename __trait::template ref<T> {
     return {&t};
   }
-  template <class R> using iterator = typename __trait::template ref<std::remove_reference_t<R>>:: iterator;
-  template <class R> using sentinel = typename __trait::template ref<std::remove_reference_t<R>>:: sentinel;
-  template <class R> using value_type = typename __trait::template ref<std::remove_reference_t<R>>:: value_type;
+  template < class R> using iterator = typename __trait::template ref<std::remove_reference_t<R>>:: iterator;
+  template < class R> using sentinel = typename __trait::template ref<std::remove_reference_t<R>>:: sentinel;
+  template < class R> using value_type = typename __trait::template ref<std::remove_reference_t<R>>:: value_type;
   inline constexpr struct {
-    template <models R> constexpr auto operator()( R&& r) const -> iterator<R> {
-      return __trait::__dispatch_begin( static_cast< std::remove_reference_t<R> &>(r));
+    template <models R> constexpr auto operator()( R&& r) const -> iterator< R> {
+      return __trait::__custom_begin( static_cast< std::remove_reference_t<R> &>(r));
     }
   }
   begin{};
   inline constexpr struct {
-    template <models R> constexpr auto operator()( R&& r) const -> sentinel<R> {
-      return __trait::__dispatch_end( static_cast< std::remove_reference_t<R> &>(r));
+    template <models R> constexpr auto operator()( R&& r) const -> sentinel< R> {
+      return __trait::__custom_end( static_cast< std::remove_reference_t<R> &>(r));
     }
   }
   end{};
@@ -521,16 +531,11 @@ namespace Range {
 
         template <class iterator, class sentinel>
         using __assoc_default_value_type = std::iter_value_t<iterator>;
-
-        template <class iterator , class sentinel>
-        static constexpr bool __has_assoc_default_value_type = requires {
-            typename __assoc_default_value_type<iterator , sentinel>;
-        };
     };
 };
 ```
 
-Once we resolved all the other types, if `value_type` is still unresolved and has a default, then we can see if `__has_assoc_default_value_type` works when we give it all of the other associated types by name. It's pretty cool that just pasting the names... works.
+Once we resolved all the other types, if `value_type` is still unresolved and has a default, then we can see if `__assoc_default_value_type` works when we give it all of the other associated types by name. If it does, that's our default, otherwise we're not a `Range`. It's pretty cool that just pasting the names... works.
 
 And then once we have all of our associated types, we check each of our `__requires_k` for each requirement, based on all of those associated types. Again we're just pasting the code the user gave us, and the name resolution will do the right thing.
 
@@ -544,35 +549,24 @@ namespace Range {
     struct __trait {
         template <class O, class... A>
             requires (__has_impl<O>
-                      ? requires(O&& o, A&&... a) { impl<::traits::base_t<O>>:: begin(static_cast<O&&>(o), static_cast<A&&>(a)...); }
-                      : requires(O&& o, A&&... a) { static_cast<O&&>(o). begin(static_cast<A&&>(a)...); })
+                      ? requires(O&& o, A&&... a) { impl<::traits::base_t<O>>::begin(static_cast<O&&>(o), static_cast<A&&>(a)...); }
+                      : requires(O&& o, A&&... a) { static_cast<O&&>(o).begin(static_cast<A&&>(a)...); })
         static constexpr auto __custom_begin(O&& o, A&&... a) -> decltype(auto) {
             if constexpr (__has_impl<O>) {
-                return impl<::traits::base_t<O>>:: begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
+                return impl<::traits::base_t<O>>::begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
             } else {
-                return static_cast<O&&>(o). begin(static_cast<A&&>(a)...);
+                return static_cast<O&&>(o).begin(static_cast<A&&>(a)...);
             }
         }
 
         template <class O, class... A>
         using __result_begin = decltype(__custom_begin(std::declval<O>(), std::declval<A>()...));
-
-        template <class O, class... A>
-        static constexpr bool __viable_begin = requires {
-            __custom_begin(std::declval<O>(), std::declval<A>()...);
-        };
-
-        static constexpr bool __has_default_begin = false;
-        template <class O, class... A> requires __viable_begin<O, A...>
-        static constexpr auto __dispatch_begin(O&& o, A&&... a) -> decltype(auto) {
-            return __custom_begin(static_cast<O&&>(o), static_cast<A&&>(a)...);
-        }
     };
 
     inline constexpr struct {
         template <models R>
-        constexpr auto operator()(R&& r) const -> iterator<R> {
-            return __trait::__dispatch_begin(static_cast<std::remove_reference_t<R>&>(r));
+        constexpr auto operator()( R&& r) const -> iterator<R> {
+            return __trait::__custom_begin(static_cast<std::remove_reference_t<R>&>(r));
         }
     } begin{};
 }
@@ -582,12 +576,9 @@ This is a lot of typing, but is actually pretty normal C++ metaprogramming:
 
 * `__custom_begin(r)` will do `impl<R>::begin` if `impl<R>` is a complete type, otherwise do `r.begin()`
 * `__result_begin(r)` is the result of `__custom_begin(r)` (we need this for type deduction, as described earlier)
-* `__viable_begin` just asks if `__custom_begin(r)` is viable (we need this for `models`)
-* `__has_default_begin` tells us if we have a default, which we do not, it's just `false`.
-* `__dispatch_begin(r)` just calls `__custom_begin(r)` here.
-* and lastly, `begin` is our customization point object that calls `__dispatch_begin(r)`.
+* `Range::begin` is our customization point object that calls `__custom_begin(r)`, constrained on `Range::models<R>`
 
-One of those seems very redundant, but is generated for consistency with associated functions that _do_ have a default. Remember our trait looked like this:
+Now, remember our trait looked like this:
 
 ```cpp
 trait!(Range) {
@@ -601,21 +592,20 @@ trait!(Range) {
     auto begin() -> iterator;
     auto end() -> sentinel;
     auto empty() -> bool {
-        return self.begin() == self.end();
+        return begin() == end();
     }
 }
 ```
 
-The blob for `empty` looks the same as the blob for `begin`, except for this part:
+The blob for `empty` looks the same as the blob for `begin` (we have a similar `__custom_empty` and `__result_empty`), but then we also have one more function: `__dispatch_empty`:
 
 ```cpp
 namespace Range {
     template <class T> struct impl;
     struct __trait {
-        static constexpr bool __has_default_empty = true;
         template <class O, class... A>
         static constexpr auto __dispatch_empty(O&& o, A&&... a) -> decltype(auto) {
-            if constexpr (__viable_empty<O, A...>) {
+            if constexpr (requires { __custom_empty(static_cast<O&&>(o), static_cast<A&&>(a)...); }) {
                 return __custom_empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
             } else {
                 return ref<std::remove_reference_t<O>>{&o}.__default_empty(static_cast<A&&>(a)...);
@@ -639,26 +629,26 @@ namespace Range {
             using value_type = [: __resolved<S>.assoc[2] :];
 
             auto begin() const -> iterator {
-                return __trait::__dispatch_begin(*__p);
+                return __trait::__custom_begin(*__p);
             }
 
             auto end() const -> sentinel {
-                return __trait::__dispatch_end(*__p);
+                return __trait::__custom_end(*__p);
             }
 
             auto empty() const -> bool {
                 return __trait::__dispatch_empty(*__p);
             }
 
-            auto __default_empty(this auto&& self) -> bool {
-                return self.begin() == self.end();
+            auto __default_empty() const -> bool {
+                return begin() == end();
             }
         };
     };
 }
 ```
 
-Note that `ref<S>::empty` still calls `__dispatch_empty`, just like the other two. But `__dispatch_empty` will call back into `__default_empty` to get the default behavior. And there's our default `self.begin() == self.end()` expression, which works even for C arrays, because now `self` is always some `ref<S>` which definitely has `begin()` and `end()`.
+Here, `ref<S>::begin` and `end` call `__custom_begin` and `__custom_end`, but `ref<S>::empty` calls `__dispatch_empty`. Where `__dispatch_empty` will call back into `__default_empty` to get the default behavior. And there's our default `begin() == end()` expression, which works even for C arrays, because now `this` is always some `ref<S>` which definitely has `begin()` and `end()`! We didn't even attempt to parse the default implementation of `empty()` provided in the trait, we just pasted it into the body of `__default_empty()`.
 
 ### Coercing Return Types
 
@@ -718,7 +708,39 @@ static_assert(Predicate::call<int>(is_even, 4));
 static_assert(std::same_as<decltype(Predicate::call<int>(is_even, 4)), bool>);
 ```
 
-Neat.
+That's already pretty neat. But I can do one better. For traits that don't have any associated types, I'm also generating a type-erased version named `dyn`. So this formulation, where `count_both` is a regular function, [also works](https://compiler-explorer.com/z/od9Td5vnM):
+
+```cpp
+using Pred = Predicate::dyn<int>;
+
+constexpr auto count_both(std::vector<int> const& v, Pred p_, Pred q_) -> int {
+    auto p = Predicate::as<int>(p_);
+    auto q = Predicate::as<int>(q_);
+    int n = 0;
+    for (int i : v) {
+        if (p(i) and q(i)) { // Does this work??
+            ++n;
+        }
+    }
+    return n;
+}
+```
+
+### Show Me The Code Already!
+
+I've gotten this far in a blog purportedly about code injection without actually showing any code injection. Or rather, I showed the usage side of the `trait!` macro, but not how to implement it. How do we parse this not-actually-but-almost-C++ in C++? That part is interesting, sure, but it's mostly about iterating on the token injection API and making sure it's clean and fast. That's where I'm spending a lot of time now. And, indeed, during the few weeks I spent working on this blog post, I pretty significantly iterated on both the design of `trait!` and the backing library API.
+
+You see see the implementation [here](https://github.com/brevzin/llvm-project/blob/compiler-explorer/barry/examples/traits/traits.hpp). Probably the _most_ interesting part is answering the question of how exactly we parse the trait body. The main workhorse there is `traits::parse`, which converts the contents into a `vector<item>`, where `item` is going to be either an associated type, a requirement, or function.
+
+As we iterate, we look at the first token. If it's `typename`, then we have an associated type — either of the form `typename identifier;` or `typename identifier = something;` If it's `requires`, then we have a requirement of the form `requires something;` Those cases are pretty straightforward to parse.
+
+The hard case is parsing a function declaration — which rather than do by hand, we actually defer to a library API:
+
+```cpp
+auto [decl, rest] = std::meta::parse_declaration(ts, {.enclosing_template = scope});
+```
+where `scope`, for the `Range` case, will be the token sequence `^^{ class iterator, class sentinel, class value_type }`. That allows the compiler, which already knows how to parse function declarations, to just parse it for us without having to write it by hand. It's likely other such APIs will need to be added to cover other parsing use cases. The result is a pair, with `decl` being a `std::meta::info` representing the function declaration (which we can then query to find useful things like its name, return type, and parameters) and `rest` being the remaining `token_sequence`.
+
 
 ## Where Are We Now
 
@@ -736,7 +758,7 @@ trait!(Range) {
     auto begin() -> iterator;
     auto end() -> sentinel;
     auto empty() -> bool {
-        return self.begin() == self.end();
+        return begin() == end();
     }
 }
 ```
@@ -748,8 +770,8 @@ Now, is it as nice as Rust Traits or Swift Protocols? No. Hardly.
 
 But that's kind of the point, and it continues the point that I made in [the `operator for` post]({% post_url 2026-11-04-operator-for %}). C++20 Concepts gave us a minimal version and punted associated types, customization points, and conformance onto library authors to reinvent poorly by hand. With token injection, we don't have to wait for somebody to invest the time and effort to propose a new trait feature for C++ and try to ship it in a working compiler. We can experiment and build our own abstractions ourselves.
 
-That brings me back to Andrei's keynote. If the future really is more code written faster, then the abstractions we are able to produce matter more than ever. A 14-line `trait!` declaration becomes the source of truth for all these disparate utilities, which makes it easier for generic code to be more consistent. And that's _just_ traits, a fairly small library (it's only about 1100 lines of code). Imagine the same pattern applied to other problems in other domains.
+That brings me back to Andrei's keynote. If the future really is more code written faster, then the abstractions we are able to produce matter more than ever. A 14-line `trait!` declaration becomes the source of truth for all these disparate utilities, which makes it easier for generic code to be more consistent. And that's _just_ traits, a fairly small library (it's only about 900 lines of code). Imagine the same pattern applied to other problems in other domains.
 
-Now... I haven't shown how `trait!` itself is implemented. How do we parse this not-actually-but-almost-C++ in C++? That part is interesting, sure, but it's mostly about iterating on the token injection API and making sure it's clean and fast. That's where I'm spending a lot of time now. The real question was always whether token sequence injection is actually worth the complexity: whether it lets us build genuinely _better syntax_ suited to the problem.
+Now... I've barely even shown how `trait!` itself is even implemented. But the real question was always whether token sequence injection is actually worth the complexity: whether it lets us build genuinely _better syntax_ suited to the problem.
 
 I would say, so far, the answer is pretty clearly yes.
