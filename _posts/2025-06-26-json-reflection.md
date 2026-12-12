@@ -1,13 +1,12 @@
 ---
 layout: post
 title: "Reflecting JSON into C++ Objects"
+description: "Building a zero-boilerplate JSON serializer and deserializer with the newly finalized C++26 reflection."
 category: c++
 tags:
- - c++
  - c++26
  - reflection
 ---
-
 Last week, C++26 was finalized in Sofia, Bulgaria — and C++26 will include all of the reflection papers that we were pushing for:
 
 1. [P2996R13](https://isocpp.org/files/papers/P2996R13.html): Reflection for C++26

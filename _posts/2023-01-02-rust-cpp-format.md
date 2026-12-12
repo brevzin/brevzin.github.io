@@ -2,12 +2,10 @@
 title: "Rust vs C++ Formatting"
 category: c++
 tags:
-  - c++
-  - c++23
-  - rust
-  - formatting
+ - c++23
+ - rust
+ - formatting
 ---
-
 In Rust, if I want to print some 32-bit unsigned value in hex, with the leading `0x`, padded out with zeros, I would write that as:
 
 ```rust
@@ -24,7 +22,7 @@ The only difference is the spelling of the name of the thing we're calling (whic
 
 Nevertheless, there is a surprisingly vast gulf of difference between the two languages in how they handle formatting, at basically every level beneath the user-facing syntax. I thought the differences were pretty interesting and worth going over.
 
-# Ergonomic Features
+## Ergonomic Features
 
 Before I go over the differences in the two format libraries, it's worth starting out by discussing the differences in _ergonomic features_ that are available to users. By an ergonomic feature, what I mean is a feature that doesn't necessarily add any functionality -- it may solve a problem that may otherwise have been solvable -- but rather that it makes it easier to get done, with less typing, and thus probably with fewer bugs.
 
@@ -36,7 +34,7 @@ When it comes to formatting, Rust has two major ergonomic features that have tre
 
 
 
-## `#[derive(Debug)]`{:.language-rust}
+### `#[derive(Debug)]`{:.language-rust}
 
 Rust has multiple different formatting traits (which I'll get into later), but for now I'll touch on the distinction between the two most important ones: `fmt::Display` and `fmt::Debug`. `Debug` is, as the name suggests, for debugging purposes and the [Rust documentation](https://doc.rust-lang.org/std/fmt/index.html#fmtdisplay-vs-fmtdebug) states that:
 
@@ -66,7 +64,7 @@ The fact that you have to write one line of code to achieve this is tremendous. 
 
 Of course, you _could_ implement the `Debug` trait by hand - it's not impossible without `#[derive]`{:.language-rust}. But over the long run, the ability to do this just adds so much value.
 
-## f-strings
+### f-strings
 
 In the intro, I showed that in Rust you could write this:
 
@@ -104,7 +102,7 @@ As with `#[derive]`{:.language-rust}, f-strings don't add any functionality - th
 
 See also David Sankel's [Rust Features That I Want In C++](https://www.youtube.com/watch?v=cWSh4ZxAr7E&t=1264s) from CppNow 2022.
 
-# Format String Basics
+## Format String Basics
 
 Now that I got the ergonomics out of the way, let's talk about the way format strings work - whether in Rust or Python or C++ or a number of other languages. I'm going to use the terms in the C++ grammar for format strings, since that's what I'm most familiar with.
 
@@ -154,7 +152,7 @@ println!("{:>1$}", "hello", 25);
 
 I'm not sure why Rust differs here - I think the visual distinction between `{:>25}` and `{:>{}}` is quite a bit larger than `{:>25}` and `{:>1$}`, since the latter seems like it could easily be misread to be a width of `1`.
 
-# C++ Formatting with `{fmt}`
+## C++ Formatting with `{fmt}`
 
 Let's talk about the way the core C++ formatting library works -- with `{fmt}` and now `std::format`. How do you implement formatting for your type?
 
@@ -199,7 +197,7 @@ struct std::formatter<Point> {
 };
 ```
 
-## Using the standard specifiers
+### Using the standard specifiers
 
 Let's say we don't want to just format `p.x` and `p.y` as regular integers, but also want to support whatever arbitrary format specifiers the ints do: padding, hex, etc. We can do that by deferring to `formatter<int>` for both the parsing and the formatting logic:
 
@@ -281,7 +279,7 @@ This is because in the C++ model, the format context just has some arbitrary out
 
 Outside of remembering this pitfall, this is pretty nifty. We get support for all of this logic in one go.
 
-## Using custom specifiers
+### Using custom specifiers
 
 We're not limited to just supporting the standard specifiers -- we can also add our own. Let's say that instead of supporting the standard integer specifiers, all we care about for our `Point` type is printing it either in cartesian coordinates, as `(x={}, y={})`, or in polar coordinates, as `(r={}, theta={})`.
 
@@ -332,7 +330,7 @@ struct fmt::formatter<Point> {
 
 In my CppCon talk, I also go over some more complicated things that you can do with specifiers - like how to implement support for dynamic width that I mentioned earlier.
 
-# Rust Formatting with `std::fmt`
+## Rust Formatting with `std::fmt`
 
 In Rust, implementing manual formatting for `Point` looks quite different. There, you have to implement the trait `Display`, which only has one function for you to implement instead of two. The same, simplest-possible implementation for `Point` would look like this:
 
@@ -348,7 +346,7 @@ impl fmt::Display for Point {
 
 While this implementation looks superficially similar to the C++ implementation, just being a little shorter as we only had to write one function instead of two, they're actually quite different.
 
-## The `Formatter` object
+### The `Formatter` object
 
 Let's start by going over `fmt::Formatter`. You can find the docs [here](https://doc.rust-lang.org/std/fmt/struct.Formatter.html).
 
@@ -410,7 +408,7 @@ println!("{:#x}", p);   // error
 
 Well... we almost have parity.
 
-## A Constellation of Traits
+### A Constellation of Traits
 
 The error we get from the above call is:
 
@@ -458,7 +456,7 @@ What this means is that - if we wanted to support printing `Point` in all the di
 
 The one odd exception is that implementing `Debug` doesn't just give you `{:?}` but also `{:x?}` and `{:X?}` (but that's it - so you can do debug hex, but not debug exponent?). I'm not sure why that's the case.
 
-## Using custom specifiers
+### Using custom specifiers
 
 With C++, implementing a `formatter` for `T` requires writing a `parse()` function. That `parse()` gets, basically, a `std::string_view` and can interpret its contents however it wants.
 
@@ -550,11 +548,11 @@ I used the `f.align().map(...)` approach above with the goal of parity with the 
 
 Maybe that's not a big deal, since I doubt anybody writes this sort of thing anyway.
 
-# Comparing The Two Models
+## Comparing The Two Models
 
 Now that we've seen a brief introduction to the C++ and Rust formatting models, we can start to meaningfully compare the two.
 
-## A simpler model
+### A simpler model
 
 In Rust, if we stick with the subset of standard specifiers supported by `Formatter` (basically: fill, align, width, precision, sign), then the Rust approach lets you do a lot of things easier. Because the buffer writing is hidden from you, you don't have to worry about the keeping the writing in sync - the implementation of `Display` for `Point` supporting these specifiers is shorter than the C++ one.
 
@@ -562,7 +560,7 @@ The other notable advantage of Rust's `fmt::Formatter` is that it provides a lot
 
 In C++, whether in `{fmt}` or the standard library, there are no such helpers. You can use `fmt::formatter<int>`, as I did above, to be able to do more complex formatting - but the only members that type exposes are `parse()` and `format()`. So if you want to support these specifiers yourself, you kind of just have to implement all of that logic... yourself.
 
-## Chrono
+### Chrono
 
 On the other hand, the custom specifier support allows for a lot more functionality to be handled by the formatting library itself. Let's say I want to print today's date in UTC. I can do that:
 
@@ -589,7 +587,7 @@ println!("Today is {}", now.format("%Y-%m-%d")); // Today is 2023-01-02
 
 This works, and is fine for this simple example. But it doesn't scale particularly well. Since what happens when we move up to more complex structures. Like...
 
-## Ranges
+### Ranges
 
 Rust has a very different philosophy for formatting ranges than C++ does.
 
@@ -702,7 +700,7 @@ println!(
 );
 ```
 
-## Unsupported Specifiers
+### Unsupported Specifiers
 
 One other notable difference between the two is in their handling of unsupported specifiers. In the very first examples I showed for each language, I demonstrated how to format a `Point` as `(x=1, y=2)`. The Rust implementation was shorter, but the C++ one wasn't exactly a leviathan.
 
@@ -726,7 +724,7 @@ The specifiers still have to be *valid* - Rust would still reject `{:7^*}`, the 
 
 Is it better to _reject_ unsupported specifiers, or _ignore_ unsupported specifiers? Good question.
 
-## Debug Representation
+### Debug Representation
 
 In Rust, debug formatting is a first-class citizen via `fmt::Debug`. And, as I mentioned at the very top of this blog, it's extremely easy to opt into via `#[derive(Debug)]`{:.language-rust}.
 
@@ -737,7 +735,7 @@ But while in Rust, `?` is just a first-class specifier that everybody can rely o
 That's why in C++, I had to come up with a completely different mechanism for choosing the debug representation: an optional member function on `formatter` named `set_debug_format()`. And this design is still in flux, since originally this was a function that took no arguments, but it may need to change to take a `bool` (to enable or disable debug formatting). This would simply not be an issue we would have to think about if, in C++, we had any control over specifiers. But we don't. That's one of the downsides for allowing users to do anything they want: they can do anything they want.
 
 
-# Conclusion
+## Conclusion
 
 On the usage side, the C++ and Rust models of formatting look very similar. Nearly identical even. But they have a surprising amount of differences.
 
@@ -755,7 +753,7 @@ Which approach is better? I think different people could react very differently 
 
 On the whole, I was surprised at how *different* Rust's and C++'s approaches ended up being to solving the same problem, and I thought it was interesting to really consider the the implications of them.
 
-## Implementing Rust's approach with C++
+### Implementing Rust's approach with C++
 
 As is usually the case with C++ [^models], you can implement the Rust model in C++, but you cannot implement the C++ model in Rust.
 
@@ -784,7 +782,7 @@ struct GeneralFormatter {
 
 And then just use that to implement all of your `parse()` functions and as your helper for all of your `format()` functions.
 
-## Improving C++'s approach
+### Improving C++'s approach
 
 There are a few things that make Rust's approach more user-friendly that I think we can, and should, pursue.
 
@@ -819,7 +817,7 @@ Outside of these two language improvements, one of which really having nothing i
 
 To be clear, both of these combined I think provide significantly less value than string interpolation which itself provides significantly less value than static reflection. But I do think these would provide _some_ value, and I definitely think both are much easier problems to solve.
 
-## Specifiers Are Useful
+### Specifiers Are Useful
 
 Outside of the significantly better ergonomics Rust provides, I do think C++'s general approach of allowing arbitrary specifiers is the better one. When used well (as in chrono or in range element formatting), it lets the user do a lot of complicated things quite concisely and consistently: the fact that formatting a range of dates and a range of integers looks the same is a big win.
 

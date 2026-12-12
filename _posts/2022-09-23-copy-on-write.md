@@ -3,10 +3,9 @@ layout: post
 title: "Copy-on-write with Deducing <code class=\"language-cpp\">this</code>"
 category: c++
 tags:
-  - c++
-  - c++23
+ - c++23
+ - deducing-this
 ---
-
 One of the new language features for C++23 is [Deducing `this`](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p0847r7.html), which is a feature I co-authored with Gašper Ažman, Sy Brand, and Ben Deane. The interesting history there is that Sy and I were working on solving one problem (deduplication of all the `const` and ref-qualifier overloads) and Gašper and Ben were working on another (forwarding lambdas) and it just so happened that Jonathan Wakely pointed out that we were converging on a similar solution.
 
 In short, the facility allows you to declare an _explicit_ object parameter (whereas C++ has always let you have an _implicit_ object parameter, that `this` points to), which is annotated with the keyword `this`. And... that's basically the whole feature - this new function parameter behaves the same as any other kind of function parameter, and all the other rules basically follow from that. Ben gave a [whole talk](https://www.youtube.com/watch?v=jXf--bazhJw) on this at CppCon 2021, and Timur Doumler used this feature as one of the four he talked about in this keynote at CppCon 2022 on how C++23 will change how we write code (I'll post the link when it becomes available).

@@ -3,11 +3,9 @@ layout: post
 title: "<code class=\"language-cpp\">T*</code> makes for a poor <code class=\"language-cpp\">optional&lt;T&></code>"
 category: c++
 tags:
- - c++
  - c++20
  - optional
 ---
-
 Whenever the idea of an optional reference comes up, inevitably somebody will bring up the point that we don't need to support `optional<T&>` because we already have in the language a perfectly good optional reference: `T*`.
 
 And these two types are superficially quite similar, which makes the argument facially reasonable. Indeed, `optional<T&>` would certainly be implemented to have this shape:

@@ -83,19 +83,26 @@ refactor: true
             </div>
 
             <div class="post-meta flex-grow-1 d-flex align-items-end">
-              <div class="me-auto">
+              <div class="me-auto home-post-meta">
                 <!-- posted date -->
-                <i class="far fa-calendar fa-fw me-1"></i>
-                {% include datetime.html date=post.date lang=lang %}
+                <span class="home-meta-item">
+                  <i class="far fa-calendar fa-fw me-1"></i>
+                  {% include datetime.html date=post.date lang=lang %}
+                </span>
+
+                <!-- reading time -->
+                <span class="home-meta-item">
+                  <i class="far fa-clock fa-fw me-1"></i>
+                  {% include read-time.html content=post.content lang=lang %}
+                </span>
 
                 <!-- tags -->
                 {% if post.tags and post.tags.size > 0 %}
-                <i class="fa fa-tags"></i>
-                <span class="tags">
+                  <span class="home-tags">
                     {% for tag in post.tags %}
-                    {{tag}}
+                      <span class="home-tag">{{ tag }}</span>
                     {% endfor %}
-                </span>
+                  </span>
                 {% endif %}
               </div>
 

@@ -3,12 +3,9 @@ layout: post
 title: "Debug Formatting, Catch2, and ODR"
 category: c++
 tags:
- - c++
  - formatting
 pubdraft: true
 ---
-
-
 At the beginning of this year, I wrote a post comparing [Rust and C++ formatting]({% post_url 2023-01-02-rust-cpp-format %}). One of the big differences between the two is that Rust has a standard way of doing _debug_ formatting (`Debug`), as distinct from its standard way of doing _display_ formatting (`Display` and a bunch of others). Python similarly also has such a distinction (`repr` vs `str`). Rust also provides a very easy way to opt-in to `Debug`, but the important part for the purposes of this post is that `Debug` exists. Not so in C++.
 
 ## Formattable Types in C++
@@ -511,7 +508,7 @@ So far so good. This is quite easy to provide, and easy enough to nest, since we
 
 The more interesting question is what do we do for `formatter<Optional<T>>`? What we have today looks like this: `Optional<T>` is formattable when `T` is, and defers the way it handles its format specifiers to `T`:
 
-```
+```cpp
 template <typename T>
     requires formattable<T>
 struct formatter<Optional<T>> {

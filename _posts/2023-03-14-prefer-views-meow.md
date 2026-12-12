@@ -3,12 +3,10 @@ layout: post
 title: "Prefer <code class=\"language-cpp\">views::meow</code>"
 category: c++
 tags:
- - c++
  - c++20
  - c++23
  - ranges
 ---
-
 With the adoption of Ranges in C++20 (and with a lot of new additions in C++23), we have a lot of new, composable, range-based algorithms at our disposal. There are, however, several ways to spell the usage of such algorithms:
 
 ```cpp

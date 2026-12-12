@@ -3,12 +3,10 @@ layout: post
 title: "Opting into Concepts"
 category: c++
 tags:
- - c++
  - concepts
 series: concepts-2
 pubdraft: true
 ---
-
 When we write types, we sometimes find ourselves wanting to write functionality that opts in to a particular concept (which, with C++20, will also become `concept`{:.language-cpp}). For the purposes of this post, I want to focus specifically on those cases where the type author is very clearly intending to opt-in to a known concept -- as opposed to writing logic that happens to satisfy a concept that the type author may not even have been aware of. The most familiar and easily recognizable examples of what I mean are:
 
 - Printable (I want to make it possible `std::cout`{:.language-cpp} my type)
@@ -348,7 +346,7 @@ namespace std {
 }
 ```
 
-and then using the [Two Step](http://ericniebler.com/2014/10/21/customization-point-design-in-c11-and-beyond/) consistently:
+and then using the [Two Step](https://ericniebler.com/2014/10/21/customization-point-design-in-c11-and-beyond/) consistently:
 
 ```cpp
 template <typename R>

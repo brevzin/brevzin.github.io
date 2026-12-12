@@ -3,11 +3,9 @@ layout: post
 title: "Declarations using Concepts"
 category: c++
 tags:
- - c++
  - c++20
  - concepts
---- 
-
+---
 One of my all-time favorite C++ talks is Ben Deane's [Using Types Effectively](https://www.youtube.com/watch?v=ojZbFIQSdl8) from CppCon 2016. I like it for a lot of reasons, but for the purposes of this post - I really like the game Ben plays (starting at around the 29m mark) where he gives a function signature of a _total_ function template - just the signature, no names attached whatsoever - and asks you to name the function. This seems like a really difficult task, we often talk about how names are important, and here we have no names at all - no names for functions or for arguments.
 
 And yet... here's one example:

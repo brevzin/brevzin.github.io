@@ -3,20 +3,64 @@ layout: page
 # All the Tags of posts.
 ---
 
-<div id="tags" class="d-flex flex-wrap mx-xl-2">
-  {% assign tags = '' | split: '' %}
-  {% for t in site.tags %}
-    {% assign tags = tags | push: t[0] %}
-  {% endfor %}
+{% assign std_tags = '' | split: '' %}
+{% assign topic_tags = '' | split: '' %}
 
-  {% assign sorted_tags = tags | sort_natural %}
+{% for t in site.tags %}
+  {% assign tag_name = t[0] %}
+  {% if jekyll.environment == 'production' %}
+    {% assign visible_posts = t[1] | where_exp: 'p', 'p.pubdraft != true' %}
+    {% assign tag_count = visible_posts.size %}
+  {% else %}
+    {% assign tag_count = t[1].size %}
+  {% endif %}
 
-  {% for t in sorted_tags %}
-    <div>
-      <a class="tag" href="{{ t | slugify | url_encode | prepend: '/tags/' | append: '/' | relative_url }}">
-        {{ t -}}
-        <span class="text-muted">{{ site.tags[t].size }}</span>
-      </a>
+  {% if tag_count > 0 %}
+    {% assign entry = tag_name | append: '::' | append: tag_count %}
+    {% assign prefix = tag_name | slice: 0, 3 %}
+    {% if prefix == 'c++' %}
+      {% assign std_tags = std_tags | push: entry %}
+    {% else %}
+      {% assign topic_tags = topic_tags | push: entry %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+
+{% assign topic_tags = topic_tags | sort_natural %}
+{% assign std_tags = std_tags | sort_natural %}
+
+<div id="tags" class="mx-xl-2">
+  {% if topic_tags.size > 0 %}
+    <h2 class="tag-group-heading">Topics</h2>
+    <div class="d-flex flex-wrap mb-4">
+      {% for entry in topic_tags %}
+        {% assign parts = entry | split: '::' %}
+        {% assign t = parts[0] %}
+        {% assign count = parts[1] %}
+        <div>
+          <a class="tag" href="{{ t | slugify | url_encode | prepend: '/tags/' | append: '/' | relative_url }}">
+            {{ t -}}
+            <span class="text-muted">{{ count }}</span>
+          </a>
+        </div>
+      {% endfor %}
     </div>
-  {% endfor %}
+  {% endif %}
+
+  {% if std_tags.size > 0 %}
+    <h2 class="tag-group-heading">C++ Standards</h2>
+    <div class="d-flex flex-wrap">
+      {% for entry in std_tags %}
+        {% assign parts = entry | split: '::' %}
+        {% assign t = parts[0] %}
+        {% assign count = parts[1] %}
+        <div>
+          <a class="tag" href="{{ t | slugify | url_encode | prepend: '/tags/' | append: '/' | relative_url }}">
+            {{ t -}}
+            <span class="text-muted">{{ count }}</span>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
 </div>

@@ -3,10 +3,9 @@ layout: post
 title: "Why tag_invoke is not the solution I want"
 category: c++
 tags:
-  - c++
-  - c++20
+ - c++20
+ - customization
 ---
-
 C++ is a language that lauds itself on the ability to write good, efficient generic code. So it's a little strange that here we are in C++20 and yet have surprisingly little language support for proper customization.
 
 It's worth elaborating a bit on what I mean by "proper customization." There are a few facilities that I think of when I say this (in no particular order):
@@ -110,7 +109,7 @@ In this case, there is no "default" formatter - so it makes sense that the prima
 
 Now, yes, I probably have to read the docs anyway to understand the nuance of the library, but it's still noteworthy that there is zero information in the code. This isn't indicative of bad code either, the language facility doesn't actually allow you to provide such.
 
-The only real way to provide this information is with a concept. In this case, that concept could look like this. But the concept for this interface is actually [fairly difficult to express](http://eel.is/c++draft/formatter.requirements).
+The only real way to provide this information is with a concept. In this case, that concept could look like this. But the concept for this interface is actually [fairly difficult to express](https://eel.is/c++draft/formatter.requirements).
 
 Second, do we have the  ability to provide default implementations that can be overridden? ❌ Nope!
 

@@ -3,12 +3,10 @@ layout: post
 title: "Conditional Members"
 category: c++
 tags:
- - c++
  - c++20
  - reflection
  - metaprogramming
 ---
-
 I'd previously written a post about `if constexpr` (and how it's [not broken]({% post_url 2019-01-15-if-constexpr-isnt-broken %})). I argued in that post how, broadly speaking, C++20 gives you the tools to solve the problems you want, even if they work a bit differently to D's `static if` (with one notable exception, which this post greatly expands on). Now, over the past couple years, I've been working on a project that really is a deep dive into what Andrei calls "Design by Introspection." This approach (for lack of a better definition), relies on conditioning functionality based on template parameters.
 
 For the purposes of this post, I'm going to deal with one particular kind of design by introspection: having conditional members. There are three kinds of members that we want to be able to have conditionally (or differently) present based on template parameters:
@@ -67,7 +65,7 @@ Typically, there's no distinction between these cases. There's not really much o
 
 But in this case there is.
 
-The rule is that when a class template is instantiated (as in the declaration of `Ptr<void> p` above), all of the signatures of its member functions are instantiated (this is [\[temp.inst\]/3](http://eel.is/c++draft/temp.inst#3)). And doing so requires forming `T&`, which is not a valid thing to do when `T` is `void`, and this blow ups at that point (gcc and clang's errors clearly point to this, MSVC's not so much).
+The rule is that when a class template is instantiated (as in the declaration of `Ptr<void> p` above), all of the signatures of its member functions are instantiated (this is [\[temp.inst\]/3](https://eel.is/c++draft/temp.inst#3)). And doing so requires forming `T&`, which is not a valid thing to do when `T` is `void`, and this blow ups at that point (gcc and clang's errors clearly point to this, MSVC's not so much).
 
 The way to do this correctly in C++20 is to either wrap the `T&` in something that correctly handles `void` (`std::add_lvalue_reference_t<void>` is `void`):
 
@@ -99,7 +97,7 @@ But Concepts do help most of the rest of the time. While they don't literally gi
 
 ## Conditional Member Variables
 
-If you browse through the spec for Ranges ([\[ranges\]](http://eel.is/c++draft/ranges)), there are several cases where we want to have a member variable that is present only under certain conditions. Ranges isn't that unique in this sense, there are plenty of situations where this sort of thing comes up.
+If you browse through the spec for Ranges ([\[ranges\]](https://eel.is/c++draft/ranges)), there are several cases where we want to have a member variable that is present only under certain conditions. Ranges isn't that unique in this sense, there are plenty of situations where this sort of thing comes up.
 
 In the Standard, we write (I'm omitting some of the template parameters here for brevity and clarity):
 
@@ -195,7 +193,7 @@ vector v2 = {4, 5, 6};
 fmt::print("{}\n", views::zip_transform(plus(), v1, v2)); // [5, 7]
 ```
 
-Now, if you look at the specification for the iterator (in [\[range.zip.transform.iterator\]](http://eel.is/c++draft/range.zip.transform.iterator)), you'll see that its `iterator` has a member type, `iterator_category`, that is only conditionally present:
+Now, if you look at the specification for the iterator (in [\[range.zip.transform.iterator\]](https://eel.is/c++draft/range.zip.transform.iterator)), you'll see that its `iterator` has a member type, `iterator_category`, that is only conditionally present:
 
 ```cpp
 template <copy_­constructible F, input_­range... Views>
@@ -209,7 +207,7 @@ public:
 }
 ```
 
-The definition of `iterator_category` is complicated (see [\[range.zip.transform.iterator\]/1](http://eel.is/c++draft/range.zip.transform.iterator#1)). But importantly it's only present if all the underlying ranges are forward ranges. And then, when it is present, it's just basically the common category of all the underlying ranges. The wording is a bit involved here, but the underlying operation isn't that complex.
+The definition of `iterator_category` is complicated (see [\[range.zip.transform.iterator\]/1](https://eel.is/c++draft/range.zip.transform.iterator#1)). But importantly it's only present if all the underlying ranges are forward ranges. And then, when it is present, it's just basically the common category of all the underlying ranges. The wording is a bit involved here, but the underlying operation isn't that complex.
 
 So... how do you do that?
 

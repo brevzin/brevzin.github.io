@@ -3,10 +3,9 @@ layout: post
 title: "Quirks in Class Template Argument Deduction"
 category: c++
 tags:
- - c++
  - c++17
---- 
-
+ - templates
+---
 Before C++17, template deduction [basically] worked in two situations: deduction function parameters in function templates and deducing `auto`{:.language-cpp} for variables/return types in functions. There was no mechanism to deduce template parameters in class templates.
 
 The result of that was— whenever you used a class template, you either had to (1) explicitly specify the template parameters or (2) write a helper `make_*()`{:.language-cpp} function that does the deduction for you. In the former case, it’s either repetitive/error-prone (if we’re just providing exactly the types of our arguments) or impossible (if our argument is a lambda). In the latter case, we have to know what those helpers are... they’re not always named <code class="language-cpp">make_*()</code>. The standard has <code class="language-cpp">make_pair()</code>, <code class="language-cpp">make_tuple()</code>, and <code class="language-cpp">make_move_iterator()</code>... but also <code class="language-cpp">inserter()</code> and <code class="language-cpp">back_inserter()</code> for instance.
@@ -55,7 +54,7 @@ When we use <code class="language-cpp">auto</code>, there’s no expectation tha
 
 (**update**: it was correctly pointed out by /u/cpp_learner that this is not the first such case due to the existence of arrays of unknown bound. However, I suspect that CTAD will be used far, far more often than that so I think it’s at least far to say that (a) this will be the first _commonly used_ time that this holds and (b) arrays of unknown bounds are more obviously placeholder types than names of class templates).
 
-We’ll get this same issue in C++20 with the adoption of Concepts. And the [YAACD paper](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1141r0.html) actually points to CTAD as a reason for supporting <code class="language-cpp">Concept name = ...</code> over <code class="language-cpp">Concept auto name = ...</code>:
+We’ll get this same issue in C++20 with the adoption of Concepts. And the [YAACD paper](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1141r0.html) actually points to CTAD as a reason for supporting <code class="language-cpp">Concept name = ...</code> over <code class="language-cpp">Concept auto name = ...</code>:
 
 > In variable declarations, omitting the auto also seems reasonable:
 > 

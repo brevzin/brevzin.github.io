@@ -3,11 +3,9 @@ layout: post
 title: "Ambiguity in template parameters"
 category: c++
 tags:
-  - c++
-  - c++20
-  - templates
+ - c++20
+ - templates
 ---
-
 C++ has had three kinds of template parameters since basically always: type template parameters (the vast majority), non-type template parameters (sometimes called value template parameters, which strikes me as a better term), and template template parameters (parameters that are themselves templates, the rarest of the three).
 
 From C++98 up through and including C++17, these three kinds were very easily distinguishable by syntax:
@@ -32,7 +30,7 @@ One of the major new language features in C++20 is concepts, which allow us to w
 2. type parameters often need to be constrained somehow, and
 3. the introducers `class` and `typename` are somewhat noisy anyway
 
-And so as early as 2003 ([N1536](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2003/n1536.pdf)), even before we have any other aspect of concepts that is recognizable as C++20 concepts, we have the introduction of concepts _in place of_ the `class` and `typename` introducers:
+And so as early as 2003 ([N1536](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2003/n1536.pdf)), even before we have any other aspect of concepts that is recognizable as C++20 concepts, we have the introduction of concepts _in place of_ the `class` and `typename` introducers:
 
 ```cpp
 template <Iterator I>

@@ -76,7 +76,7 @@ script_includes:
                 {% unless forloop.last %}{{ '</em>, <em>' }}{% endunless %}
               {% endfor %}
             {% else %}
-              <a href="{{ site.social.links[0] }}">{{ site.social.name }}</a>
+              <a href="{{ '/about/' | relative_url }}">{{ site.social.name }}</a>
             {% endif %}
           </em>
         </span>
@@ -128,7 +128,11 @@ script_includes:
     <div id="draft-warning">draft</div>
     {% endif %}
 
+    {% include series-inline.html position='top' %}
+
     {{ content }}
+
+    {% include series-inline.html position='bottom' %}
   </div>
 
   <div class="post-tail-wrapper text-muted">

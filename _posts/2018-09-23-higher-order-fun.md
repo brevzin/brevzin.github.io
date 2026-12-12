@@ -3,11 +3,10 @@ layout: post
 title: "Higher Order Fun"
 category: c++
 tags:
- - c++
  - c++17
  - c++20
---- 
-
+ - functional
+---
 ... in C++.
 
 That seems like a fundamentally wrong statement to make right? C++ has been greatly improving over the last few standards in its direct support for a more functional style of programming. But it’s still much more verbose than necessary to write a simple lambda, it’s surprisingly tricky to write a function that accepts a function, and it’s obnoxious at best to pass a function into a function if you happen to use templates, overloads, or default arguments.
@@ -126,7 +125,7 @@ Hopefully that’s a nice demo of what higher order functions can do for you. We
 
 Now let’s go wild. One problem that everyone runs into sooner or later with C++ is that passing functions to other functions is hard. You sometimes want to pass in a function that happens to be a template, or happens to have a default argument, or maybe is part of an overload set, or can only be found with ADL... and in all those cases, just passing in `foo` isn’t going to cut it. In the worst case, you do manual overload resolution yourself on which `foo` you had intended to call, which possibly involves doing template deduction by hand too. The better way to do it is to write a macro which lifts your name into a function object that you can actually pass around. In Boost.HOF, this is [`BOOST_HOF_LIFT`](https://www.boost.org/doc/libs/1_68_0/libs/hof/doc/html/include/boost/hof/lift.html). This handles most of the cases you will run into.
 
-But not all the cases. There is one case that I wanted to walk through here, which is this: I want to call a member function (that is a template or overloaded or ...), but either the class instance will be passed into me (so I can’t just write <code class="language-cpp">BOOST_HOF_LIFT(obj.mem)</code> or equivalent) or I do have the class instance but I am getting it from a function that my function object needs to own. The motivation example of the paper proposing [<code class="language-cpp">bind_front()</code>](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2017/p0356r3.html) is:
+But not all the cases. There is one case that I wanted to walk through here, which is this: I want to call a member function (that is a template or overloaded or ...), but either the class instance will be passed into me (so I can’t just write <code class="language-cpp">BOOST_HOF_LIFT(obj.mem)</code> or equivalent) or I do have the class instance but I am getting it from a function that my function object needs to own. The motivation example of the paper proposing [<code class="language-cpp">bind_front()</code>](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2017/p0356r3.html) is:
 
 ```cpp
 bind_front(&Strategy::process, createStrategy())
@@ -286,7 +285,7 @@ constexpr inline auto invoke = boost::hof::first_of(
 );
 ```
 
-This is basically a literal translation of [\[func.require\]]( http://eel.is/c++draft/function.objects#func.require-1).
+This is basically a literal translation of [\[func.require\]]( https://eel.is/c++draft/function.objects#func.require-1).
 
 Alternatively, we can group the two reference_wrapper cases and the two dereference cases together:
 

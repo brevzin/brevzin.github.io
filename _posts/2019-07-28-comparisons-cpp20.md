@@ -3,11 +3,10 @@ layout: post
 title: "Comparisons in C++20"
 category: c++
 tags:
- - c++
  - c++20
  - spaceship
+ - comparisons
 ---
-
 Now that the Cologne meeting is over and we've more or less finalized (at least
 before the NB comments come in) C++20, I wanted to take the time to describe in
 detail one of the new language features we can look forward to. The feature is

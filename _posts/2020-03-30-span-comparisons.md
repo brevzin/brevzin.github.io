@@ -3,12 +3,11 @@ layout: post
 title: "Implementing span's comparisons"
 category: c++
 tags:
-  - c++
-  - c++20
-  - span
-  - spaceship
+ - c++20
+ - span
+ - spaceship
+ - comparisons
 ---
-
 One of the new types in C++20 is `std::span<T>`{:.language-cpp} (with its fixed-
 size counterpart `std::span<T, N>`{:.language-cpp}). This is a very useful type,
 since it's a type-erased view onto a contiguous range - but unlike more typical
@@ -382,7 +381,7 @@ namespace std {
 That's it. That's... the complete solution. Just two operators, with constraints
 that are quite straightforward to write, both of whose implementations are roughly
 trivial (now, if you want to support types that do not provide `<=>`{:.language-cpp},
-you'll have to use <i>`synth-three-way`</i> in [\[expos.only.func\]](http://eel.is/c++draft/expos.only.func) and constrain based on that). Moreover,
+you'll have to use <i>`synth-three-way`</i> in [\[expos.only.func\]](https://eel.is/c++draft/expos.only.func) and constrain based on that). Moreover,
 unlike before, these can (and probably should) be member function templates. The
 only reason I'm making them non-member function templates is that it's the only
 way I can add them outside of the standard library.

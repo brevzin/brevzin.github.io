@@ -3,11 +3,10 @@ layout: post
 title: "Projections are Function Adaptors"
 category: c++
 tags:
-  - c++
-  - c++20
-  - ranges
+ - c++20
+ - ranges
+ - functional
 ---
-
 There was a question recently on StackOverflow where a user was confused about the purpose of projections in a way that I think is fairly common. They wanted to do something like this:
 
 ```cpp

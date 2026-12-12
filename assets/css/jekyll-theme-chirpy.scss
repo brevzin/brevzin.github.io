@@ -27,3 +27,132 @@ details {
     margin-bottom: 0.75rem;
   }
 }
+
+/* Homepage card metadata & tag pills */
+#post-list .card .card-body .post-meta {
+  .home-post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.1rem;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+
+    i {
+      margin-left: 0 !important;
+    }
+  }
+
+  .home-meta-item {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .home-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .home-tag {
+    display: inline-block;
+    padding: 0.08rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    border-radius: 0.5rem;
+    border: 1px solid var(--tag-border);
+    background-color: var(--search-tag-bg);
+    color: var(--text-muted-color);
+  }
+}
+
+/* Series sidebar & inline navigation */
+#series-wrapper {
+  border-left: 1px solid var(--main-border-color);
+
+  ol.series {
+    font-size: 0.85rem;
+    line-height: 1.5;
+
+    a {
+      color: var(--text-muted-color);
+
+      &:hover {
+        color: var(--link-color);
+      }
+    }
+
+    .series-current {
+      color: var(--toc-highlight);
+    }
+  }
+}
+
+.series-box {
+  font-size: 0.9rem;
+
+  summary {
+    font-weight: 500;
+  }
+}
+
+.series-footer {
+  margin-top: 3rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--main-border-color);
+  border-left: 3px solid var(--link-color);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+
+  .series-footer-label {
+    font-size: 0.85rem;
+    color: var(--text-muted-color);
+    margin-bottom: 0.6rem;
+  }
+
+  .series-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+
+    a {
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      border-bottom: none;
+      max-width: 100%;
+
+      &.series-next {
+        margin-left: auto;
+        text-align: right;
+      }
+
+      .series-dir {
+        font-size: 0.78rem;
+        color: var(--text-muted-color);
+      }
+
+      .series-link-title {
+        font-weight: 600;
+        color: var(--link-color);
+      }
+
+      &:hover .series-link-title {
+        text-decoration: underline;
+      }
+    }
+  }
+}
+
+/* Tags page grouping */
+#tags .tag-group-heading {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--label-color);
+  margin: 0.5rem 0 0.75rem;
+  border-bottom: 1px solid var(--main-border-color);
+  padding-bottom: 0.35rem;
+}

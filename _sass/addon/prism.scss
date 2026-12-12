@@ -62,6 +62,42 @@ html[data-mode] {
     top: auto;
     bottom: .4em;
   }
+
+  div.code-toolbar {
+    position: relative;
+
+    > .toolbar {
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+      top: 0.45rem;
+      right: 0.5rem;
+
+      .toolbar-item > button,
+      .toolbar-item > span {
+        background: var(--card-bg);
+        color: var(--text-muted-color);
+        border: 1px solid var(--main-border-color);
+        border-radius: 5px;
+        box-shadow: none;
+        padding: 0.15rem 0.55rem;
+        font-size: 0.75rem;
+        font-family: inherit;
+        cursor: pointer;
+        transition: color 0.15s ease, border-color 0.15s ease;
+
+        &:hover,
+        &:focus {
+          color: var(--heading-color);
+          border-color: var(--link-color);
+        }
+      }
+    }
+
+    &:hover > .toolbar,
+    &:focus-within > .toolbar {
+      opacity: 1;
+    }
+  }
 }
 
 

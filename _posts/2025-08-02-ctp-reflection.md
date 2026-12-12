@@ -1,14 +1,13 @@
 ---
 layout: post
 title: "A Library Approach to Constant Template Parameters"
+description: "Using C++26 reflection and define_static_object to pass arbitrary types as constant template parameters."
 category: c++
 tags:
- - c++
  - c++26
  - reflection
 mermaid: true
 ---
-
 ## C++26 Status Quo
 
 I'd previously written about how difficult it is to extend support for using [class types as constant template parameters]({% post_url 2024-08-15-cnttp %}).
@@ -18,7 +17,7 @@ I'd previously written about how difficult it is to extend support for using [cl
 
 That blog post followed on from a paper I wrote with Richard Smith ([P2484](https://wg21.link/p2484)), and was followed by another paper on this subject ([P3380](https://wg21.link/p3380)). The blog post (and subsequent paper) was based a brilliant insight from Faisal Vali that reflection offers an interesting solution to solving the serialization problem: `std::meta::info` can represent anything.
 
-In the Sofia meeting, all of the reflection-related papers were adopted in the working draft for C++26, and it is very exciting to me to be able to now see all of the wording show up on in the draft itself (e.g. [\[meta.reflection\]](http://eel.is/c++draft/meta.reflection)). However, my solution for extending support for constant template parameters will not be C++26. Nor is any solution to the [non-transient constexpr allocation problem]({% post_url 2024-07-24-constexpr-alloc %}). So we're still stuck with the same strict limits on what types we can use as constant template parameters for another cycle.
+In the Sofia meeting, all of the reflection-related papers were adopted in the working draft for C++26, and it is very exciting to me to be able to now see all of the wording show up on in the draft itself (e.g. [\[meta.reflection\]](https://eel.is/c++draft/meta.reflection)). However, my solution for extending support for constant template parameters will not be C++26. Nor is any solution to the [non-transient constexpr allocation problem]({% post_url 2024-07-24-constexpr-alloc %}). So we're still stuck with the same strict limits on what types we can use as constant template parameters for another cycle.
 
 Or... are we?
 

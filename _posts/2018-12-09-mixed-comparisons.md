@@ -3,11 +3,10 @@ layout: post
 title: "Getting in trouble with mixed comparisons"
 category: c++
 tags:
- - c++
  - c++17
  - optional
---- 
-
+ - comparisons
+---
 Andrzej has a great [new post](https://akrzemi1.wordpress.com/2018/12/09/deducing-your-intentions/) about the difficulty that arises when the language or the library tries to make assumptions about programmer intent. He brings up two examples of this difficulty:
 - should CTAD wrap or copy?
 - how should `optional`{:.language-cpp}'s mixed comparison behave?

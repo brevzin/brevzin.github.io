@@ -4,14 +4,12 @@ title: "Traits without Language Support"
 description: "Using Token Sequence Injection to create more powerful abstractions"
 category: c++
 tags:
- - c++
  - c++29
  - ranges
  - reflection
  - injection
 pubdraft: yes
 ---
-
 This post has two origin stories.
 
 Andrei Alexandrescu gave a keynote at ACCU this year entitled [The Next 20 Weeks of Systems Engineering](https://www.youtube.com/watch?v=-RWdevA0gWI), where he talks about the importance of software abstraction in the age of AI-generated code. That got me thinking about being able to create the right tools that let us create better abstractions.

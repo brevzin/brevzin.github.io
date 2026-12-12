@@ -3,14 +3,12 @@ layout: post
 title: "Surprising consequences of <code class=\"language-cpp\">consteval</code> propagation"
 category: c++
 tags:
- - c++
  - c++23
  - constexpr
  - formatting
 pubdraft: yes
 permalink: consteval-propagation
 ---
-
 One of the nice things about the `{fmt}` library (now also `std::format`) is that we get compile-time type checking of formatting arguments. Consider this example:
 
 ```cpp

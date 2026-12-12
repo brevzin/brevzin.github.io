@@ -1,12 +1,12 @@
 ---
 layout: post
 title: "Are we missing a Ranges customization point?"
+description: "Why delegating range operations to an underlying container exposes a gap in C++20 Ranges customization."
 category: c++
 tags:
-  - c++
-  - ranges
+ - ranges
+ - customization
 ---
-
 Let's say we're writing one container that we're implementing in terms of another container. If we want to make my container a range based entirely on that other container, that's easy:
 
 ```cpp

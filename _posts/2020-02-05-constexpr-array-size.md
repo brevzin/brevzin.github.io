@@ -3,11 +3,9 @@ layout: post
 title: "The constexpr array size problem"
 category: c++
 tags:
-  - c++
-  - constexpr
-  - span
+ - constexpr
+ - span
 ---
-
 **Update from 2022**: my proposal to address this problem, [P2280](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2280r4.html) (Using unknown pointers and references in constant expressions
 ), has been adopted for C++23.
 
@@ -80,7 +78,7 @@ parameters are not constant expressions - even in `constexpr`{:.language-cpp}
 or `consteval`{:.language-cpp} functions.
 
 But if the `param` case is ill-formed, why does the `local` case work? An
-unsatisfying answer is that... there just isn't any rule in [\[expr.const\]](http://eel.is/c++draft/expr.const#4)
+unsatisfying answer is that... there just isn't any rule in [\[expr.const\]](https://eel.is/c++draft/expr.const#4)
 that we're violating. There's no lvalue-to-rvalue conversion (we're not reading
 through the reference in any way yet) and we're not referring to a reference (that's
 the previous rule we ran afoul of).  With the `param`
@@ -335,7 +333,7 @@ In order to make this example work, we'd need to not only have a reference
 propagation rule (to make the `c_array` and `cpp_array` cases work), but we'd
 also need to adopt something like function parameter constraints (see [P1733](https://wg21.link/p1733)
 and [P2049](https://wg21.link/p2049), and my response [D2089](https://brevzin.github.io/cpp_proposals/2089_param_constraints/d2089r0.html))
-or, better, `constexpr`{:.language-cpp} function parameters (see [P1045](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p1045r1.html)).
+or, better, `constexpr`{:.language-cpp} function parameters (see [P1045](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p1045r1.html)).
 Either way, these proposals would _only_ help the `dynamic_span` case - with
 the array cases, since the arrays themselves aren't constant expressions,
 none of what they are suggesting would help. We'd need both.

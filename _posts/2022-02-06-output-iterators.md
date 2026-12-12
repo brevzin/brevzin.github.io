@@ -3,11 +3,9 @@ layout: post
 title: "Improving Output Iterators"
 category: c++
 tags:
-  - c++
-  - d
-  - ranges
+ - d
+ - ranges
 ---
-
 Let's say we had a range, represented by a pair of pointers, that we wanted to copy into another pointer. We might write that like so:
 
 ```cpp

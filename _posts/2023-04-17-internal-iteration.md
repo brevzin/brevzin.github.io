@@ -3,13 +3,11 @@ layout: post
 title: "Iteration Abstraction Overhead"
 category: c++
 tags:
- - c++
  - c++20
  - ranges
 pubdraft: yes
 permalink: iterator-abstraction
 ---
-
 ## `views::filter`
 
 On a [recent ADSP episode](https://adspthepodcast.com/2023/03/31/Episode-123.html), Bryce and Conor talked about `std::views::filter` and how it doesn't vectorize. The issue here is the underlying nature of how the loop ends up actually worked.

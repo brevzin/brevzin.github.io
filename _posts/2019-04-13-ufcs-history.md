@@ -4,11 +4,9 @@ title: "What is unified function call syntax anyway?"
 category: c++
 series: ufcs
 tags:
- - c++
  - c++17
  - ufcs
---- 
-
+---
 One of the language proposals in the last few years that comes up fairly regularly is Unified Function Call Syntax, sometimes also called Unified Call Syntax. I'm going to use the former name, abbreviated as UFCS, because FLAs are the new TLAs.
 
 What makes this particular proposal confusing in these kinds of discussions is that it's not really _one_ proposal - it's multiple different proposals under the same umbrella. And I've found that people often discuss UFCS as if it's one thing, but are actually talking about different flavors of it, despite all speaking with total certainty about what _the_ UFCS proposal was. In the interest of alleviating that confusion, I wanted to write a post expounding on all the different variations of proposals in that space. My goal here isn't to argue for or against UFCS, simply to explain what it is (or more accurately, what they are).

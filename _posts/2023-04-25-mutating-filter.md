@@ -3,11 +3,9 @@ layout: post
 title: "Mutating through a filter"
 category: c++
 tags:
- - c++
  - c++20
  - ranges
 ---
-
 ## Introduction
 
 Nico Josuttis gave a talk recently that included an example like this:

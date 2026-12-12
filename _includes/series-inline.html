@@ -1,0 +1,72 @@
+{% if page.series %}
+  {% assign series_title = site.data.series[page.series] | default: page.series %}
+  {% assign series_posts = '' | split: '' %}
+  {% for apost in site.posts reversed %}
+    {% if page.series == apost.series %}
+      {% unless jekyll.environment == 'production' and apost.pubdraft and page.pubdraft != true %}
+        {% assign series_posts = series_posts | push: apost %}
+      {% endunless %}
+    {% endif %}
+  {% endfor %}
+
+  {% if series_posts.size > 1 %}
+    {% assign current_idx = -1 %}
+    {% for apost in series_posts %}
+      {% if apost.url == page.url %}
+        {% assign current_idx = forloop.index0 %}
+      {% endif %}
+    {% endfor %}
+
+    {% if include.position == 'top' %}
+      <details class="series-box d-xl-none">
+        <summary>
+          Part {{ current_idx | plus: 1 }} of {{ series_posts.size }} in the
+          <strong>{{ series_title | escape }}</strong> series
+        </summary>
+        <ol class="mb-0 mt-2">
+          {% for apost in series_posts %}
+            <li class="mb-1">
+              {% if apost.url == page.url %}
+                <strong>{{ apost.title }}</strong>
+              {% else %}
+                <a href="{{ apost.url | relative_url }}">{{ apost.title }}</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </details>
+    {% elsif include.position == 'bottom' %}
+      {% assign prev_idx = current_idx | minus: 1 %}
+      {% assign next_idx = current_idx | plus: 1 %}
+      {% assign series_prev = nil %}
+      {% assign series_next = nil %}
+      {% if prev_idx >= 0 %}
+        {% assign series_prev = series_posts[prev_idx] %}
+      {% endif %}
+      {% if next_idx < series_posts.size %}
+        {% assign series_next = series_posts[next_idx] %}
+      {% endif %}
+
+      <nav class="series-footer" aria-label="Series navigation">
+        <div class="series-footer-label">
+          Series: <strong>{{ series_title | escape }}</strong>
+          ({{ current_idx | plus: 1 }} of {{ series_posts.size }})
+        </div>
+        <div class="series-footer-links">
+          {% if series_prev %}
+            <a class="series-prev" href="{{ series_prev.url | relative_url }}">
+              <span class="series-dir">&larr; Previous in series</span>
+              <span class="series-link-title">{{ series_prev.title }}</span>
+            </a>
+          {% endif %}
+          {% if series_next %}
+            <a class="series-next" href="{{ series_next.url | relative_url }}">
+              <span class="series-dir">Next in series &rarr;</span>
+              <span class="series-link-title">{{ series_next.title }}</span>
+            </a>
+          {% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  {% endif %}
+{% endif %}

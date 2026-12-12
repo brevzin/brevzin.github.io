@@ -3,20 +3,23 @@ layout: compress
 swcache: true
 ---
 
+{% assign searchable_posts = site.posts | where_exp: 'post', 'post.pubdraft != true' %}
 [
-  {% for post in site.posts %}
-  {% unless post.pubdraft %}
+  {% for post in searchable_posts %}
   {
-    "title": {{ post.title | jsonify }},
+    "title": {{ post.title | strip_html | jsonify }},
     "url": {{ post.url | relative_url | jsonify }},
     "categories": {{ post.categories | join: ', ' | jsonify }},
     "tags": {{ post.tags | join: ', ' | jsonify }},
     "date": "{{ post.date }}",
     {% include no-linenos.html content=post.content %}
-    {% assign _content = content | strip_html | strip_newlines %}
+    {% assign _content = content | strip_html | newline_to_br | replace: '<br />', ' ' | strip_newlines | strip %}
+    {% if post.description %}
+    "snippet": {{ post.description | strip | jsonify }},
+    {% else %}
     "snippet": {{ _content | truncate: 200 | jsonify }},
+    {% endif %}
     "content": {{ _content | jsonify }}
   }{% unless forloop.last %},{% endunless %}
-  {% endunless %}
   {% endfor %}
 ]

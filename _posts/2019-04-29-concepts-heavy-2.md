@@ -3,12 +3,10 @@ layout: post
 title: "Concepts Heavy (2)"
 category: c++
 tags:
- - c++
  - concepts
 series: concepts-2
 pubdraft: true
 ---
-
 The previous post described the several ways we have today of writing customizable interfaces: polymorphism with `virtual`{:.language-cpp} functions, class template specialization, CRTP, and "well-known" member or non-member functions. They each have their advantages and disadvantages. And really, sometimes simple polymorphism is very much the best solution. But there's a hole in our design space that suggests that we need something more.
 
 A lack of associated types leads to a proliferation of type traits. Consider a concept like `Invocable<F, Args...>`{:.language-cpp}. All it tells us is whether or not `f(args...)`{:.language-cpp} is valid - it doesn't tell us what type that expression has. While sometimes we don't care (`std::for_each()`{:.language-cpp} doesn't), most of the time we do - and to find that answer out we need to use `invoke_result_t<F, Args...>`{:.language-cpp}. Likewise, `Range<R>`{:.language-cpp}. What is the underlying iterator for the range? `iterator_t<R>`{:.language-cpp}. Underlying value type? `value_type_t<iterator_t<R>>`{:.language-cpp}. And so forth.
@@ -41,7 +39,7 @@ For those libraries whose customization is based on class template specializatio
 
 A lack of associated functions leads to the proposed CS2 direction of UFCS (having `x.f(y)`{:.language-cpp} find `f(x, y)`{:.language-cpp}) and similar proposals in that space for extension functions. Ranges solved this in library with the pipeable adapters: `x | f(y)`{:.language-cpp} is fairly close visually to `x.f(y)`{:.language-cpp}, and the pipeable adapters are substantially easier to write than CPOs (although still some boilerplate).
 
-It's these lacks that I think can and should be addressed with better `concept`{:.language-cpp}s. [Concepts Lite](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2013/n3580.pdf) was the proposal that eventually became C++20 concepts. It was, by design, a lighter weight version of "C++0x Concepts". I think we can incrementally plug them in to get a more complete generic concept mechanism in C++. Here's a sketch of what I'm thinking.
+It's these lacks that I think can and should be addressed with better `concept`{:.language-cpp}s. [Concepts Lite](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2013/n3580.pdf) was the proposal that eventually became C++20 concepts. It was, by design, a lighter weight version of "C++0x Concepts". I think we can incrementally plug them in to get a more complete generic concept mechanism in C++. Here's a sketch of what I'm thinking.
 
 ### `Drawable`{:.language-cpp}
 
@@ -373,11 +371,11 @@ struct Evil {
 };
 ```
 
-It's bullshit like this that led to the incredible complexity of the [`Boolean` concept](http://eel.is/c++draft/concept.boolean). But rather than rely on every library author to get this right, maybe we can lean on the language to help you out. Explicitly using the concept pseudo-signature objects ensures that the code we are writing is doing the thing that we thing it is doing because we're ensuring, by construction, that it adheres to the interface. Let's make all the paranoiac casting a thing of the past.
+It's bullshit like this that led to the incredible complexity of the [`Boolean` concept](https://eel.is/c++draft/concept.boolean). But rather than rely on every library author to get this right, maybe we can lean on the language to help you out. Explicitly using the concept pseudo-signature objects ensures that the code we are writing is doing the thing that we thing it is doing because we're ensuring, by construction, that it adheres to the interface. Let's make all the paranoiac casting a thing of the past.
 
 ### `f(x)`{:.language-cpp}
 
-In C++20, the [`Invocable`](http://eel.is/c++draft/concept.invocable) concept is specified as:
+In C++20, the [`Invocable`](https://eel.is/c++draft/concept.invocable) concept is specified as:
 
 ```cpp
 template<typename F, typename... Args>
@@ -386,7 +384,7 @@ template<typename F, typename... Args>
   };
 ```
 
-As mentioned earlier, this tells me _if_ I can invoke something but not what I get out of it. As a result, any closely-related `concept`{:.language-cpp}s have to just know about its related type traits (effectively, instead of directly associated types we have well-known associated type traits?). For instance, a [`Predicate`{:.language-cpp}](http://eel.is/c++draft/concept.predicate) is an `Invocable`{:.language-cpp} that returns `bool`{:.language-cpp}:
+As mentioned earlier, this tells me _if_ I can invoke something but not what I get out of it. As a result, any closely-related `concept`{:.language-cpp}s have to just know about its related type traits (effectively, instead of directly associated types we have well-known associated type traits?). For instance, a [`Predicate`{:.language-cpp}](https://eel.is/c++draft/concept.predicate) is an `Invocable`{:.language-cpp} that returns `bool`{:.language-cpp}:
 
 ```cpp
 template<typename F, typename... Args>
@@ -645,7 +643,7 @@ void foo(R&& rng) {
 
 Realistically, most people would use `auto`{:.language-cpp} there anyway but it's nice to know that there's a nice way to name types if we want to name them.
 
-The more interesting usage here for me is to talk about the adapters. The adapters in Ranges are driven in large part off of the concept [`ViewableRange`](http://eel.is/c++draft/range.refinements):
+The more interesting usage here for me is to talk about the adapters. The adapters in Ranges are driven in large part off of the concept [`ViewableRange`](https://eel.is/c++draft/range.refinements):
 
 ```cpp
 template<typename T>

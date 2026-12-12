@@ -1,12 +1,12 @@
 ---
 layout: post
 title: "On the Ignorability of Attributes"
+description: "Why the C++ attribute ignorability rule is misunderstood, and how attributes differ from reflection annotations."
 category: c++
 tags:
- - c++
  - c++26
+ - attributes
 ---
-
 I was reading through the latest mailing, and a sentence caught my eye in [P3661 (“Attributes, annotations, labels”)](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3661r0.html), emphasis mine:
 
 > **Attributes turned out to be unsuitable** for the role of "small features", "small modifications to bigger features" or *annotations* from other languages. The need for a new kind of **non-ignorable annotation** pops up time and again in different places. Given that the addition of this new kind of entity seems inevitable, we recommend that only one syntax is used for all the cases that need it.

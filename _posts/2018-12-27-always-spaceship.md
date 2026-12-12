@@ -4,11 +4,10 @@ title: "Unconditionally implementing spaceship"
 category: c++
 series: operator<=>
 tags:
- - c++
  - c++20
  - spaceship
+ - comparisons
 ---
-
 In my [previous post]({% post_url 2018-12-21-spaceship-for-vector %}), I demonstrated how to provide `operator<=>`{:.language-cpp} for a class template conditioned on whether its underlying type provided `operator<=>`{:.language-cpp} (i.e. Sometimes Spaceship). The key insight there was to ensure that `<=>`{:.language-cpp} is _more constrained_ than each of `<`{:.language-cpp}, `>`{:.language-cpp}, `<=`{:.language-cpp}, and `>=`{:.language-cpp}.
 
 This post will illustrate how to provide `operator<=>`{:.language-cpp} for a class template even if its underlying types do not provide `<=>`{:.language-cpp} (i.e. Always Spaceship). In other words, how to synthesize `<=>`{:.language-cpp} for types you do not even know about. But first, we have to talk about comparison operator equivalence.

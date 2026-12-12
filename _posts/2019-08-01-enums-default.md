@@ -3,10 +3,8 @@ layout: post
 title: "Enums, warnings, and default"
 category: c++
 tags:
- - c++
  - enum
---- 
-
+---
 This post describes a particular software lifetime issue I run into a lot, and
 a solution I use for it that I'm not particularly fond of. I'm writing this post
 in the hope that other people have run into the same issues and either have better

@@ -3,11 +3,10 @@ layout: post
 title: "Niebloids and Customization Point Objects"
 category: c++
 tags:
-  - c++
-  - c++20
-  - ranges
+ - c++20
+ - ranges
+ - customization
 ---
-
 C++20 Ranges bring with them several new ideas by way of solving a lot of different problems.
 
 Two of the new terms in Ranges, _niebloids_ and _customization point objects_ (or CPOs), are very frequently confused and used interchangeably. This confusion is pretty understandable (the two are pretty similar, and we don't even have a language mechanism to implement them differently so the fact that they are different at all is more specification handwaviness than actual implementation difference), but the two exist to solve different problems and apply to different parts of the library.
@@ -44,15 +43,15 @@ swap(a, b);
 
 A second problem with the two step isn't just that it's Yet Another C++ Incantation. If ADL lookup finds a user-provided function, that function gets called and that's that. We don't have the ability to actually _check_ that the user-provided function is correct. What if the user provided `begin(e)` but that's actually a `void` function that starts some execution context and has nothing to do with ranges at all? We don't want to pick that up! Customization point objects also allow you to  impose constraints checking in all cases.
 
-In the standard library, [customization point object](http://eel.is/c++draft/customization.point.object#def:customization_point_object) is a specific term of art that is a semiregular, function object that is const-invocable. And the standard library has a whole bunch of them in the `std::ranges` namespace (`begin`, `end`, `swap`, etc.) but even a few in plain old `std` (e.g. `strong_order`).
+In the standard library, [customization point object](https://eel.is/c++draft/customization.point.object#def:customization_point_object) is a specific term of art that is a semiregular, function object that is const-invocable. And the standard library has a whole bunch of them in the `std::ranges` namespace (`begin`, `end`, `swap`, etc.) but even a few in plain old `std` (e.g. `strong_order`).
 
 One bonus point of confusion here: customization point objects aren't always customizeable! For instance, `std::ranges::cbegin` has no customization point `cbegin` that it tries to invoke; it only ever calls `begin`.
 
-For more, see [N4381](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2015/n4381.html).
+For more, see [N4381](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2015/n4381.html).
 
 ## Niebloids solve undesired ADL
 
-While the term "customization point object" appears in the standard, the term "niebloid" does not. Instead, we have [this text](http://eel.is/c++draft/algorithms#requirements-2):
+While the term "customization point object" appears in the standard, the term "niebloid" does not. Instead, we have [this text](https://eel.is/c++draft/algorithms#requirements-2):
 
 > The entities defined in the std​::​ranges namespace in this Clause are not found by argument-dependent name lookup ([basic.lookup.argdep]).
 When found by unqualified ([basic.lookup.unqual]) name lookup for the postfix-expression in a function call ([expr.call]), they inhibit argument-dependent name lookup.
@@ -217,7 +216,7 @@ namespace ranges {
 }
 ```
 
-For instance, Matt Calabrese's [Customization Point Functions](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1292r0.html) proposal would allow you to declare a function `final` to get this desired ADL-inhibiting behavior.
+For instance, Matt Calabrese's [Customization Point Functions](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1292r0.html) proposal would allow you to declare a function `final` to get this desired ADL-inhibiting behavior.
 
 And the specification is written in a way to allow such future language evolution without having to change anything. Indeed, it is within the implementation purview today for GCC to do something like add a `__gcc_no_adl` specifier that itself magically inhibits ADL and ends up with `std::ranges::copy` not being an object (although they do not do that today). Which means that while:
 

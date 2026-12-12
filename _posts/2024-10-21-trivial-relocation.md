@@ -1,13 +1,12 @@
 ---
 layout: post
 title: "Implementing Trivial Relocation in Library"
+description: "Walking through how C++26 reflection lets you implement trivial relocation traits in library code."
 category: c++
 tags:
- - c++
  - c++26
  - reflection
 ---
-
 One of the reasons that I'm excited for Reflection in C++ is that it can permit you to implement, as a library, many things that previously required language features. In this post, I'm going to walk through implementing [P2786R8](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p2786r8.pdf) ("Trivial Relocatability For C++26").
 
 > Or, at least, just the trivial relocation trait. The library stuff is built on that anyway.

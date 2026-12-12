@@ -1,13 +1,12 @@
 ---
 layout: post
 title: "Behold the power of <code class=\"language-cpp\">meta::substitute</code>"
+description: "How std::meta::substitute turns runtime-like consteval reflection code into compile-time generic machinery."
 category: c++
 tags:
- - c++
  - c++26
  - reflection
 ---
-
 > My CppCon 2025 talk, [Practical Reflection](https://youtu.be/ZX_z6wzEOG0), is now online. Check it out!
 {:.prompt-info}
 

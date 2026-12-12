@@ -1,12 +1,11 @@
 ---
 title: "What's so hard about <code class=\"language-cpp\">views::enumerate</code>?"
 category: c++
+series: "What's so hard about"
 tags:
-  - c++
-  - c++23
-  - ranges
+ - c++23
+ - ranges
 ---
-
 Sometimes, we want more than to just iterate over all the elements of a range. We also want the index of each element. If we had something like a `vector<T>`, then a simple `for` loop suffices [^int]:
 
 ```cpp
@@ -390,4 +389,4 @@ Just something to think about.
 [^sized_enumerate]: This is certainly implementable. The constraint right now is that all the underlying ranges satisfy `sized_range`. But we can filter down to _just_ the non-`infinite` ranges: if all the non-`infinite` ranges satisfy `sized_range`, then the `size` is the minimum of all the sizes of the `finite` ranges. PRs welcome!
 [^unreachable]: Eric Niebler and Casey Carter were never quite happy with the range-v3 model of cardinality, so as far as I'm aware it was never actually pursued for standardization. We _could_ potentially introduce infinite ranges as simply those ranges whose sentinel is `std::unreachable_sentinel_t` - but it would take a lot of work to carefully work through the consequences.
 [^reference]: This really is an unfortunate name in retrospect. A range's `reference` type need not actually be any kind of reference (neither language reference nor proxy reference nor even a type with any kind of reference or pointer semantics at all). A range's `reference` type could be `int` (e.g. `views::iota(0, 10)` is such a range). I wish in retrospect that it was `element` or `item`.
-[^common_reference]: `common_reference_t` is the most complex type trait in the standard library by a mile. Outside of trivial cases, nobody can actually tell you what the common reference of two types is. Eric Niebler wrote a long series of blog posts in 2015 building up the motivation for this, which you can find in [0](http://ericniebler.com/2015/01/28/to-be-or-not-to-be-an-iterator/) [1](http://ericniebler.com/2015/02/03/iterators-plus-plus-part-1/) [2](http://ericniebler.com/2015/02/13/iterators-plus-plus-part-2/) [3](http://ericniebler.com/2015/03/03/iterators-plus-plus-part-3/).
+[^common_reference]: `common_reference_t` is the most complex type trait in the standard library by a mile. Outside of trivial cases, nobody can actually tell you what the common reference of two types is. Eric Niebler wrote a long series of blog posts in 2015 building up the motivation for this, which you can find in [0](https://ericniebler.com/2015/01/28/to-be-or-not-to-be-an-iterator/) [1](https://ericniebler.com/2015/02/03/iterators-plus-plus-part-1/) [2](https://ericniebler.com/2015/02/13/iterators-plus-plus-part-2/) [3](https://ericniebler.com/2015/03/03/iterators-plus-plus-part-3/).

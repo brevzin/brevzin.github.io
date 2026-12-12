@@ -1,23 +1,28 @@
 {% if page.series %}
-<div class="pl-0 pr-4 mb-5">
-    <div class="panel-heading pl-3 pt-2 mb-2">Series '{{ page.series | escape }}'</div>
-    <ol class="series">
-    {% for apost in site.posts reversed %}
-        {% if page.series == apost.series %}
-        <li>
-            {% if page.title == apost.title %}
-                {% assign nextpost = true %}
-                {{ apost.title }}
+  {% assign series_title = site.data.series[page.series] | default: page.series %}
+  {% assign series_posts = '' | split: '' %}
+  {% for apost in site.posts reversed %}
+    {% if page.series == apost.series %}
+      {% unless jekyll.environment == 'production' and apost.pubdraft and page.pubdraft != true %}
+        {% assign series_posts = series_posts | push: apost %}
+      {% endunless %}
+    {% endif %}
+  {% endfor %}
+
+  {% if series_posts.size > 0 %}
+    <section id="series-wrapper" class="ps-0 pe-4 mb-4">
+      <h2 class="panel-heading ps-3 pb-2 mb-2">Series: {{ series_title | escape }}</h2>
+      <ol class="series ps-4 mb-0">
+        {% for apost in series_posts %}
+          <li class="mb-1">
+            {% if page.url == apost.url %}
+              <strong class="series-current">{{ apost.title }}</strong>
             {% else %}
-                {% if nextpost == true %}
-                    {% assign seriesnext = apost %}
-                {% endif %}
-                {% assign nextpost = false %}
-                <a href="{{ apost.url }}">{{ apost.title }}</a>
+              <a href="{{ apost.url | relative_url }}">{{ apost.title }}</a>
             {% endif %}
-        </li>
-        {% endif %}
-    {% endfor %}
-    </ol>
-</div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
 {% endif %}

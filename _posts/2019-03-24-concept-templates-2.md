@@ -4,11 +4,9 @@ title: "Concept template parameters 2"
 category: c++
 series: concept templates
 tags:
- - c++
  - c++20
  - concepts
---- 
-
+---
 A few months ago, I wrote a post with some motivating examples, and I just wanted to add some more to the list.
 
 ### `RangeOf`{:.language-cpp}
@@ -66,7 +64,7 @@ Seems very useful.
 
 ### `Lvalue`{:.language-cpp}
 
-One of the concepts that we're getting in C++20 is [`Invocable`{:.language-cpp}](http://eel.is/c++draft/concept.invocable):
+One of the concepts that we're getting in C++20 is [`Invocable`{:.language-cpp}](https://eel.is/c++draft/concept.invocable):
 
 ```cpp
 template<class F, class... Args>

@@ -1,15 +1,15 @@
 ---
 layout: post
 title: "What's so hard about <code class=\"language-cpp\">constexpr</code> allocation?"
+description: "Why letting constexpr allocations escape into runtime (non-transient allocation) is so hard to specify."
 category: c++
 tags:
- - c++
  - c++20
  - c++26
+ - constexpr
 mermaid: true
 series: "What's so hard about"
 ---
-
 ## Setting the Stage
 
 Before C++20, we couldn't have any allocation during constant evaluation at all. Any attempt to do so would fail the evaluation — it would no longer be constant.

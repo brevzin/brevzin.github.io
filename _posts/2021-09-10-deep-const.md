@@ -3,11 +3,9 @@ layout: post
 title: "Coercing deep const-ness"
 category: c++
 tags:
-  - c++
-  - c++20
-  - ranges
+ - c++20
+ - ranges
 ---
-
 In C++, template deduction doesn't allow for any conversion. A type matches the pattern, or it's a deduction failure. But there's one sort-of exception to this rule, and it's an exception that everyone has taken advantage of:
 
 ```cpp
@@ -152,7 +150,7 @@ void takes_any_range(R&& _r) {
 }
 ```
 
-See [my paper](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2278r0.html#a-viewsconst_) for what `views::as_const` is, based on what was in range-v3 under the same name.
+See [my paper](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2278r0.html#a-viewsconst_) for what `views::as_const` is, based on what was in range-v3 under the same name.
 
 Here, `r` is a constant range, for sure, regardless of whether `_r` was or not (if `_r` was already a constant range, we try to avoid instantiating anything further, so `r` may just be a view of `_r` directly - or a view of `as_const(_r)`).
 

@@ -3,11 +3,9 @@ layout: post
 title: "C++20 Range Adaptors and Range Factories"
 category: c++
 tags:
-  - c++
-  - c++20
-  - ranges
+ - c++20
+ - ranges
 ---
-
 Ranges in C++20 introduces with it a bunch of range adaptors (basically, algorithms that take one or more ranges and return a new "adapted" range) and range factories (algorithms that return a range but without a range as input). All of these algorithms have several important properties, and I've found that it's a bit difficult to actually determine what those properties are just by looking at the standard, so I'm hoping to make this post serve as that reference.
 
 The properties I'm talking about:
@@ -113,9 +111,9 @@ Produces a range starting with `w` and incrementing it either forever (in the `i
 
 * reference: `W` (not `W&`!)
 * category:
-    * if `W` is [advanceable](http://eel.is/c++draft/ranges#concept:advanceable), then random access
-    * otherwise, if `W` is [decrementable](http://eel.is/c++draft/ranges#concept:decrementable), then bidirectional
-    * otherwise, if `W` is [incrementable](http://eel.is/c++draft/iterator.concept.inc#concept:incrementable), then forward
+    * if `W` is [advanceable](https://eel.is/c++draft/ranges#concept:advanceable), then random access
+    * otherwise, if `W` is [decrementable](https://eel.is/c++draft/ranges#concept:decrementable), then bidirectional
+    * otherwise, if `W` is [incrementable](https://eel.is/c++draft/iterator.concept.inc#concept:incrementable), then forward
     * otherwise, input
 * common: in the case where the bound is the same type as the initial value
 * sized: when the bound is provided and you can subtract the bound from the initial value
@@ -273,7 +271,7 @@ Produces a range that splits a range of `T` into a range of range of `T` on the 
 ```
 
 * reference: `[T]` (i.e. range of the underlying range's reference type)
-* category: at most forward (see [P2210](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2210r1.html)).
+* category: at most forward (see [P2210](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2210r1.html)).
 * common: when `r` is forward and common
 * sized: never
 * const-iterable: when `r` is const-iterable

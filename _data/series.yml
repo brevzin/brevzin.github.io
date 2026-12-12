@@ -1,0 +1,9 @@
+# Human-readable display names for post `series:` front matter values.
+Regular-Span: "Regular Types & std::span"
+operator<=>: "operator<=> (Spaceship)"
+concept templates: "Concept Template Parameters"
+ufcs: "Uniform Function Call Syntax"
+concepts-2: "Concepts (Drafts)"
+What's so hard about: "What's So Hard About…"
+token-sequence-for: "Token Sequences & Internal Iteration"
+push-vs-pull: "Push vs. Pull Customization"

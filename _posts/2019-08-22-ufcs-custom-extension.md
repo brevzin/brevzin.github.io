@@ -4,11 +4,9 @@ title: "UFCS: Customization and Extension"
 category: c++
 series: ufcs
 tags:
- - c++
  - c++20
  - ufcs
---- 
-
+---
 In my previous post on the topic, I went through all the proposals we've had that were in the general space of unified function call syntax. That is, anything in which member function syntax might find a non-member function or non-member syntax might find a member function - with multiple sets of rules to disambiguate in case of multiple candidates. In this post, I wanted to go over how well these proposals solve the problems they set out to solve. For simplicity, I'm going to pick just one of the candidate set options, CS:MemberFindsFree (`x.f(y)`{:.language-cpp} can find `f(x, y)`{:.language-cpp}), and I am going to completely ignore the question of overload resolution. I'm deliberately taking the simplest possible version of the problem.
 
 There are really two main kinds of problems that UFCS set out to solve. They're closely related but they're not the same. The way I would describe these two problems are _customization_ and _extension_. The difference between the two boils down to who knows what:
@@ -115,7 +113,7 @@ auto find(Range& r, Value const& value)
 }
 ```
 
-But if we have to do this dance _anyway_ (the dance that Eric Niebler named the [Two Step](http://ericniebler.com/2014/10/21/customization-point-design-in-c11-and-beyond/)), then what have we actually gained from UFCS? The C++17 status quo, the code that we already have to write today without benefit of new features, looks like this:
+But if we have to do this dance _anyway_ (the dance that Eric Niebler named the [Two Step](https://ericniebler.com/2014/10/21/customization-point-design-in-c11-and-beyond/)), then what have we actually gained from UFCS? The C++17 status quo, the code that we already have to write today without benefit of new features, looks like this:
 
 ```cpp
 namespace std {
@@ -305,7 +303,7 @@ UFCS set out to solve two problems: customization (let the user define `foo` as 
 
 Elixir, F#, Hack, Julia, and OCaml all have an operator spelled `|>`{:.language-cpp} (and there's an outstanding proposal to add the same in JavaScript). The operator does slightly different things in the three languages (naturally) but it's generally a way to split a function call. Instead of putting the function on the left and all the arguments on the right, the operator is a way to put an argument on the left on the function on the right.
 
-In F#, Julia, and OCaml, the operator is evaluated as just calling the right hand side with the left hand side. That is, `x |> f`{:.language-cpp} evaluates as `f(x)`{:.language-cpp} and `x |> f(y)`{:.language-cpp} evaluates as `f(y)(x)`{:.language-cpp}. If we had the ability to write such a binary operator (as proposed in [P1282](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1282r0.html)), we could implement this in C++:
+In F#, Julia, and OCaml, the operator is evaluated as just calling the right hand side with the left hand side. That is, `x |> f`{:.language-cpp} evaluates as `f(x)`{:.language-cpp} and `x |> f(y)`{:.language-cpp} evaluates as `f(y)(x)`{:.language-cpp}. If we had the ability to write such a binary operator (as proposed in [P1282](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1282r0.html)), we could implement this in C++:
 
 ```cpp
 template <typename Arg, std::invocable<Arg> F>

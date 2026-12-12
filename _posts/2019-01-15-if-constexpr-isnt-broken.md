@@ -3,11 +3,10 @@ layout: post
 title: "if constexpr isn't broken"
 category: c++
 tags:
- - c++
  - c++20
  - d
---- 
-
+ - constexpr
+---
 Andrei Alexandrescu's Meeting C++ Keynote [The Next Big Thing](https://www.youtube.com/watch?v=tcyb1lpEHm0) was just posted recently on YouTube. I am a big fan of Andrei on a number of levels - he is very much my idol. This last talk that he gave was about the limitations of `if constexpr`{:.language-cpp} as compared to "another language" and how C++ should do better (to put it mildly). Having watched it, I have to say that on the whole I'm not impressed with the arguments and I disagree with his conclusion. I think the language tools we will have in C++20 actually achieve most of what he is trying to achieve. I'm just not convinced that `if constexpr`{:.language-cpp} needs a fix - certainly not one as dramatic as he is selling in the talk. Consider this post my counterargument.
 
 Or, as Andrei would say, my attempt to DESTROY!
@@ -296,7 +295,7 @@ Which actually we can do even easier in C++ with our new attribute:
 [[no_unique_address]] Hook hook;
 ```
 
-One thing that D would let you do that isn't used in `Checked` but would be a clear win over C++ would be having a conditional member with no fallback. An example of this can be found in the specification of [`std::ranges::split_view`{:.language-cpp}](http://eel.is/c++draft/range.split.view):
+One thing that D would let you do that isn't used in `Checked` but would be a clear win over C++ would be having a conditional member with no fallback. An example of this can be found in the specification of [`std::ranges::split_view`{:.language-cpp}](https://eel.is/c++draft/range.split.view):
 
 ```cpp
 // exposition only, present only if !ForwardRange<V>

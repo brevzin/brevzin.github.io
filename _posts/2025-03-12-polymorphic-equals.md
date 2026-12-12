@@ -1,12 +1,12 @@
 ---
 layout: post
 title: "Polymorphic, Defaulted Equality"
+description: "A subtle pitfall when combining virtual interfaces with C++20 defaulted operator==."
 category: c++
 tags:
- - c++
  - c++20
+ - comparisons
 ---
-
 I recently ran into an interesting bug that I thought was worth sharing.
 
 ## The Setup

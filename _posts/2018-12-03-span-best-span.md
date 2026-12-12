@@ -3,11 +3,9 @@ layout: post
 title: "span: the best span"
 category: c++
 tags:
- - c++
  - c++20
  - span
---- 
-
+---
 This post is a response to [RangeOf: A better span](https://cor3ntin.github.io/posts/rangeof/), which has many problems worth addressing in detail. While most of this post will deal with specifically `std::span<T>`{:.language-cpp} (which is indeed the best `span`{:.language-cpp}), the last section will also discuss a recent addition to the standard library: `std::ranges::subrange<T*>`{:.language-cpp}.
 
 ### Non-issues
@@ -36,7 +34,7 @@ b[0] = 42;
 
 Since we can so easily "remove" the `const`{:.language-cpp} by doing a cheap copy, it doesn't really make sense to prevent non-`const`{:.language-cpp} access. This follows the core language rules for reference-like types that we're more familiar with: pointers do not propagate top-level `const`{:.language-cpp} - you can modify the element that a `T* const`{:.language-cpp} points to.
 
-We also see this in the specification for the [`View` concept](http://eel.is/c++draft/range.view) in Ranges:
+We also see this in the specification for the [`View` concept](https://eel.is/c++draft/range.view) in Ranges:
 
 ```cpp
 template<class T>
@@ -170,7 +168,7 @@ And it actually gets worse than that, since even if the constrained function tem
 
 ### `span<T>`{:.language-cpp} vs `subrange<T*>`{:.language-cpp}
 
-As mentioned at the top of this post, there are actually two different contiguous views in the standard library at the moment: `span<T>`{:.language-cpp} and, new with the addition of Ranges, `subrange<T*>`{:.language-cpp} (see [\[range.subrange\]](http://eel.is/c++draft/ranges#range.subrange)). While `span` is always a contiguous view, `subrange` is a more general abstraction that can be a view over any kind of iterators. It may be worth asking if we need _two_ contiguous views in the standard library, so let's go over the differences between these two types. There are a few main ones:
+As mentioned at the top of this post, there are actually two different contiguous views in the standard library at the moment: `span<T>`{:.language-cpp} and, new with the addition of Ranges, `subrange<T*>`{:.language-cpp} (see [\[range.subrange\]](https://eel.is/c++draft/ranges#range.subrange)). While `span` is always a contiguous view, `subrange` is a more general abstraction that can be a view over any kind of iterators. It may be worth asking if we need _two_ contiguous views in the standard library, so let's go over the differences between these two types. There are a few main ones:
 
 - The meaning of the template parameter. `span<T>`{:.language-cpp} is a contiguous view over a range whose `element_type` is `T`. `subrange<T*>`{:.language-cpp} is a contiguous view using two `T*`{:.language-cpp}s as iterators. The parameter just means something else. I give the advantage to `span` here, since it more directly represents what I want to say when I use such a type.
 - The implicit conversions. `span<T>`{:.language-cpp} is constructible from any container which has `data()`{:.language-cpp} and `size()`{:.language-cpp}. This makes it extremely easy to use, since you can just pass arbitrary containers into it - this conversion is perfectly safe. On the other hand, `subrange<T*>`{:.language-cpp} is constructible from any range whose iterator and sentinel types model `ConvertibleTo<T*>`{:.language-cpp}. This includes raw arrays, but may or may not include `vector<T>`{:.language-cpp}. This is a big advantage for `span`.

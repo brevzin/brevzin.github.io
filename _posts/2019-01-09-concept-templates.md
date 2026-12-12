@@ -4,11 +4,9 @@ title: "Concept template parameters"
 category: c++
 series: concept templates
 tags:
- - c++
  - c++20
  - concepts
---- 
-
+---
 I thought I'd take a break from writing about `<=>`{:.language-cpp} and talk instead about Concepts. One of the things you cannot do with Concepts is use them as template parameters. Which means that you cannot compose concepts in any way except strictly using `&&`{:.language-cpp} or `||`{:.language-cpp}. This still gets a lot of good functionality, but I've run into a few situations where having a slightly better way of composing concepts would help out.
 
 I thought I'd put a post together with some examples, as a way to work towards motivation for a language change. Towards higher-order concepts. This won't be in C++20, but might be something we want to consider for C++23.
@@ -73,7 +71,7 @@ So we should be able to use _partial-concept_id_'s as unary concepts when it com
 
 ### `Indirect`{:.language-cpp}
 
-Ranges introduces a bunch of function-related concepts into the standard library (see [\[concepts.callable\]](http://eel.is/c++draft/concepts.callable)):
+Ranges introduces a bunch of function-related concepts into the standard library (see [\[concepts.callable\]](https://eel.is/c++draft/concepts.callable)):
 
 - `Invocable<F, Args...>`{:.language-cpp} means you can `std::invoke()`{:.language-cpp} and `F` with `Args...`
 - `RegularInvocable<F, Args...>`{:.language-cpp} is equivalent, and is just used as a marker in code to indicate that you can invoke `F` multiple times
@@ -81,7 +79,7 @@ Ranges introduces a bunch of function-related concepts into the standard library
 - `Relation<R, T, U>`{:.language-cpp} which is a slight generalization of `Predicate`{:.language-cpp} that works on all 2-type combinations.
 - `StrictWeakOrder<R, T, U>`{:.language-cpp} which syntactically is just `Relation`, but has additional semantic requires that the relation in question is a strict weak order.
 
-Additionally, all of these concepts have "indirect" versions in [\[indirectcallable.indirectinvocable\]](http://eel.is/c++draft/indirectcallable.indirectinvocable) - where instead of taking arguments, they take iterator types: `IndirectUnaryInvocable<F, I>`{:.language-cpp}, `IndirectRegularUnaryInvocable<F, I>`{:.language-cpp}, `IndirectUnaryPredicate<F, I>`{:.language-cpp}, `IndirectRelation<F, I, I2>`{:.language-cpp}, and `IndirectStrictWeakOrder<F, I, I2>`{:.language-cpp}. The definitions of these indirect concepts is lengthy (just about comparable to `Boolean`):
+Additionally, all of these concepts have "indirect" versions in [\[indirectcallable.indirectinvocable\]](https://eel.is/c++draft/indirectcallable.indirectinvocable) - where instead of taking arguments, they take iterator types: `IndirectUnaryInvocable<F, I>`{:.language-cpp}, `IndirectRegularUnaryInvocable<F, I>`{:.language-cpp}, `IndirectUnaryPredicate<F, I>`{:.language-cpp}, `IndirectRelation<F, I, I2>`{:.language-cpp}, and `IndirectStrictWeakOrder<F, I, I2>`{:.language-cpp}. The definitions of these indirect concepts is lengthy (just about comparable to `Boolean`):
 
 ```cpp
 template<class F, class I>

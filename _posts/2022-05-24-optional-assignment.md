@@ -3,11 +3,9 @@ layout: post
 title: "Assignment for <code class=\"language-cpp\">optional&lt;T></code>"
 category: c++
 tags:
- - c++
  - c++20
  - optional
 ---
-
 Let's talk about assignment for `optional<T>`. I realize this is a fraught topic, but I want to try to build up proper intuition about how assignment has to work, especially since the debate around this topic has been fairly underwhelming. This post will almost exclusively discuss copy assignment (i.e. the one that takes an `optional<T> const&`), since everything just follows from that.
 
 As a quick intro, I am going to use the following layout:
@@ -22,7 +20,7 @@ class Optional {
 };
 ```
 
-In C++17, you'd see an additional empty object in the `union` to satisfy `constexpr` initialization requirements, but that's no longer the case in C++20 after [P1331](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p1331r2.pdf) ([demo](https://godbolt.org/z/Mo5aPznYd)). This is sufficient. There are many different possible terms to refer to the states that an `Optional` can take (some from languages, like `Just`/`Nothing` in Haskell or `Some`/`None` in Rust); the ones that I am going to use here are _engaged_ and _disengaged_.
+In C++17, you'd see an additional empty object in the `union` to satisfy `constexpr` initialization requirements, but that's no longer the case in C++20 after [P1331](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p1331r2.pdf) ([demo](https://godbolt.org/z/Mo5aPznYd)). This is sufficient. There are many different possible terms to refer to the states that an `Optional` can take (some from languages, like `Just`/`Nothing` in Haskell or `Some`/`None` in Rust); the ones that I am going to use here are _engaged_ and _disengaged_.
 
 ### Copy Assignment for `Optional<T>`
 
@@ -308,7 +306,7 @@ For `T*`, we have distinct syntax for these cases: `p = q;` or `*p = r;`, but fo
 
 So how do we fix it?
 
-We could try to detect such cases. C++20 even comes with a relevant concept for this: `indirectly_writable<Out, T>` (which tries to detect references and proxy references by way of checking `const`-assignability: [\[iterator.concept.writable\]](http://eel.is/c++draft/iterator.concept.writable)). We could take a page out of that book:
+We could try to detect such cases. C++20 even comes with a relevant concept for this: `indirectly_writable<Out, T>` (which tries to detect references and proxy references by way of checking `const`-assignability: [\[iterator.concept.writable\]](https://eel.is/c++draft/iterator.concept.writable)). We could take a page out of that book:
 
 ```cpp
 template <class T>
@@ -318,7 +316,7 @@ concept proxy_reference_copy = requires (T a, T const c) {
 };
 ```
 
-That holds for `int&`, not for `int`, but will hold for `std::tuple<int&>` (as a result of the `zip` paper, [P2321](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2321r2.html)). But it won't hold for `boost::tuple<int&>`, unless boost's implementation changes, or any other similar type.
+That holds for `int&`, not for `int`, but will hold for `std::tuple<int&>` (as a result of the `zip` paper, [P2321](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2321r2.html)). But it won't hold for `boost::tuple<int&>`, unless boost's implementation changes, or any other similar type.
 
 This kind of opt-in is okay for the `zip` world (where types need to make changes to enable functionality), but probably not great for `Optional` assignment (where types need to make changes to transition from meaningless to meaningful functionality).
 

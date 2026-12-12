@@ -3,12 +3,10 @@ layout: post
 title: "Getting in trouble with mixed construction"
 category: c++
 tags:
- - c++
  - c++20
  - c++23
  - optional
 ---
-
 Several years ago, I wrote a post about the complexities of implementing comparison operators for `optional<T>`: [Getting in trouble with mixed comparisons]({% post_url 2018-12-09-mixed-comparisons %}). That post was all about how, even just for `==`, making a few seemingly straightforward decisions leads to an ambiguity that different libraries handle differently.
 
 Now is a good time to circle back to that same idea, except this time instead of talking about equality comparison, we're just going to talk about construction. This post is going to work through a bunch of cases of trying to construct an object of type `X` from an object of type `Y`.
@@ -119,7 +117,7 @@ Optional<int> engaged(1);
 
 Consider these constructions:
 
-```
+```cpp
 Optional<Optional<int>> from_disengaged(disengaged);
 Optional<Optional<int>> from_engaged(engaged);
 ```

@@ -4,16 +4,15 @@ title: "Improvements to <code class=\"language-cpp\">&lt;=></code>"
 category: c++
 series: operator<=>
 tags:
- - c++
  - c++20
  - spaceship
+ - comparisons
 ---
-
 Last week, the C++ Standards Committee met in San Diego to work on C++20. One of my own main goals was to discuss two papers I wrote making improvements to a new language feature for C++20: `operator <=>`{:.language-cpp}, also known as the three-way comparison operator but better known as the spaceship operator. There were two serious problems with spaceship that I set out to address: [performance](#p1185) and [usability](#p1186). I wanted to take the time to describe the problems I'm trying to solve, my solutions to them, what the committee thought about both, and what could happen in the future.
 
 ### <a name="p1185"/>[P1185: `<=> != ==`{:.language-cpp}](https://wg21.link/p1185r0)
 
-David Stone was the first person that pointed out that there are some performance issues with the spaceship operator, in what would eventually become [P1190: I did not order this! Why is it on my bill?](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1190r0.html). Here is a short description of the problem.
+David Stone was the first person that pointed out that there are some performance issues with the spaceship operator, in what would eventually become [P1190: I did not order this! Why is it on my bill?](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1190r0.html). Here is a short description of the problem.
 
 Consider a type like `std::vector<T>`{:.language-cpp}. Since the promise of `<=>`{:.language-cpp} is that we only have to write _one_ operator function instead of _six_ operator functions, it is quite tempting to just scrap the ones we have and write this (simplified to just assume `strong_ordering` for the purposes of this example):
 
@@ -148,7 +147,7 @@ The end result of that is: the only place you could use `<=>`{:.language-cpp} wo
 
 The proposal in P1186 was to redefine `a <=> b`{:.language-cpp} to fall-back to trying `<`{:.language-cpp} and `==`{:.language-cpp} if those are both valid (and assume `strong_ordering`) or fall-back further to trying just `==`{:.language-cpp} if that's valid (and assume `strong_equality`). This allows just defaulting `<=>`{:.language-cpp} for both `pair` and `Aggr` to do the right thing.
 
-The downside is that we're assuming semantics based on syntax. Just because you write `<`{:.language-cpp} and `==`{:.language-cpp} for your type does not mean you have a strong ordering. You might just have a partial ordering. Just because you write `==`{:.language-cpp} does not mean you have strong equality (despite Tony's protestations that [`weak_equality` is harmful](http://open-std.org/JTC1/SC22/WG21/docs/papers/2018/p1307r0.pdf)).
+The downside is that we're assuming semantics based on syntax. Just because you write `<`{:.language-cpp} and `==`{:.language-cpp} for your type does not mean you have a strong ordering. You might just have a partial ordering. Just because you write `==`{:.language-cpp} does not mean you have strong equality (despite Tony's protestations that [`weak_equality` is harmful](https://www.open-std.org/JTC1/SC22/WG21/docs/papers/2018/p1307r0.pdf)).
 
 After a long discussion in Evolution, the room decided that the benefits (usability of `<=>`{:.language-cpp}) sufficiently outweighed the harm (the core language guessing at your types' semantics, and likely getting it wrong a lot, leading to unexpected comparison category strengthening) and approve the proposal, by a vote of 18-1.
 
@@ -384,7 +383,7 @@ struct pair {
 };
 ```
 
-Here, the library (rather than the core language) is guessing at type semantics, and it's doing so pessimistically. However, `partial_ordering` probably isn't the right assumption for the library types. For a `pair`, `p1 <= p2`{:.language-cpp} invokes `!(p2 < p1)`{:.language-cpp}. That is, it requires a total order, even if it's not specified as such. For all the containers, `<`{:.language-cpp} is [required](http://eel.is/c++draft/containers#tab:containers.optional.operations) to be a total order. So a better choice for `cat_with_fallback` for the library could be:
+Here, the library (rather than the core language) is guessing at type semantics, and it's doing so pessimistically. However, `partial_ordering` probably isn't the right assumption for the library types. For a `pair`, `p1 <= p2`{:.language-cpp} invokes `!(p2 < p1)`{:.language-cpp}. That is, it requires a total order, even if it's not specified as such. For all the containers, `<`{:.language-cpp} is [required](https://eel.is/c++draft/containers#tab:containers.optional.operations) to be a total order. So a better choice for `cat_with_fallback` for the library could be:
 - `decltype(t <=> t)`{:.language-cpp} if that exists
 - `weak_ordering`{:.language-cpp} if `decltype(t < t)`{:.language-cpp} is `bool`{:.language-cpp}
 - `void`{:.language-cpp} otherwise

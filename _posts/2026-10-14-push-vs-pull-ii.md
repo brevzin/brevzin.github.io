@@ -1,14 +1,14 @@
 ---
 layout: post
 title: "Generating Operator Functions"
+description: "Using token-sequence injection to generate hidden-friend operators for both classes and class templates."
 category: c++
 series: push-vs-pull
 tags:
- - c++
  - c++29
  - reflection
+ - customization
 ---
-
 In a [previous post]({% post_url 2026-09-14-push-vs-pull %}), I discussed the differences between push-based and pull-based customization in the context of trying to implement support for formatting and structured bindings. For those problems, pull-based customization (adding an annotation to a type and having a partial class template specialization that looks for that annotation) works pretty well — until you suddenly run into ambiguities. So in some cases, you really want to inject an explicit specialization instead — which works until the you need to check the customization point before you actually instantiate the class. At that point, want to inject a partial specialization that matches the class template shape.
 
 In [P4380R0](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/p4380r0.html#push-based-customization-iii), I showed an example that does full declaration cloning, so we can do the right thing for all class templates.

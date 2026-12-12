@@ -1,14 +1,14 @@
 ---
 layout: post
 title: "Push-based vs Pull-based Customization"
+description: "Comparing C++26 pull-based annotations against push-based code generation for formatting and structured bindings."
 category: c++
 series: push-vs-pull
 tags:
- - c++
  - c++29
  - reflection
+ - customization
 ---
-
 Almost two years ago now, I wrote the post [Rust Attributes vs C++ Annotations]({% post_url 2024-09-30-annotations %}). That post, I walked through how in standard C++26 we could get this code:
 
 ```cpp
@@ -451,7 +451,7 @@ struct inject_bindings_t {
 
 Note that template heads can be arbitrarily complicated. They can have constrained declarations, they can re-use names. For instance, `std::integral_constant` is:
 
-```
+```cpp
 template <class T, T v>
 struct integral_constant;
 ```

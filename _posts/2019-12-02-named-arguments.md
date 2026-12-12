@@ -3,10 +3,9 @@ layout: post
 title: "Named Template Arguments"
 category: c++
 tags:
-  - c++
-  - c++20
+ - c++20
+ - templates
 ---
-
 C++, unlike many other programming languages, doesn't have named function parameters or named function arguments. I hope it will someday, it's a language feature that I find has large benefits for readability. Until then, in C++20, we actually have the ability to do a decent approximation not only of named function arguments but also named template arguments.
 
 ## Named Function Arguments

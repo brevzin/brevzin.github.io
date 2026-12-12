@@ -44,9 +44,9 @@ social:
   name: Barry Revzin
   links:
     # The first element serves as the copyright owner's link
-    - https://twitter.com/BarryRevzin      # change to your twitter homepage
     - https://github.com/brevzin       # change to your github homepage
     - https://stackoverflow.com/users/2069064/barry
+    - https://twitter.com/BarryRevzin      # change to your twitter homepage
     # Uncomment below to add more social links
     # - https://www.facebook.com/username
     # - https://www.linkedin.com/in/username
@@ -58,8 +58,7 @@ google_site_verification:               # fill in to your verification string
 
 analytics:
   google:
-    id: 'UA-127711000-1'
-    tag: 'G-CF3C82MM6L'
+    id: 'G-CF3C82MM6L'
   goatcounter:
     id: brevzin
 
@@ -88,6 +87,9 @@ theme_mode:   # [light|dark]
 
 # the avatar on sidebar, support local or CORS resources
 avatar: https://avatars1.githubusercontent.com/u/13238276?s=460&v=4
+
+# default Open Graph / social preview image
+social_preview_image: /assets/img/social-preview.png
 
 # boolean type, the global switch for ToC in posts.
 toc: true
@@ -187,7 +189,10 @@ exclude:
   - README.md
   - CHANGELOG.md
   - LICENSE
+  - NOTES.md
   - gulpfile.js
+  - purgecss.js
+  - rollup.config.js
   - node_modules
   - package*.json
 

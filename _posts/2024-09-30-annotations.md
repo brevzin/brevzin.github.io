@@ -1,13 +1,12 @@
 ---
 layout: post
 title: "Code Generation in Rust vs C++26"
+description: "Comparing Rust's derive attributes and proc macros with C++26 reflection annotations."
 category: c++
 tags:
- - c++
  - c++26
  - reflection
 ---
-
 One of the things I like to do is compare how different languages solve the same problem — especially when they end up having very different approaches. It's always educational. In this case, a bunch of us have been working hard on trying to get reflection — a really transformative language feature — into C++26. Fundamentally, reflection itself can be divided into two pieces:
 
 1. Introspection — the ability to ask questions about your program during compilation

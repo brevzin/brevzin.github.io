@@ -3,11 +3,10 @@ layout: post
 title: "Trying to avoid dangling in new kinds of expressions"
 category: c++
 tags:
- - c++
  - c++29
+ - lifetimes
 pubdraft: yes
 ---
-
 C++26 is all wrapped up, so time to start thinking about C++29. Of course there are many things I'd like to do in the reflection space (and I got to deliver a [keynote](https://youtu.be/DZTkT1Cq_aY?si=CSbPSx6T4JQSwW_N) at C++Now this year giving my thoughts on that problem), but this post isn't about reflection. Instead, it's about expressions.
 
 I'm hoping C++29 will give us more expression tools, led by [pattern matching](https://wg21.link/p2688). But less significant than pattern matching are two other expression kinds that I'm working on:

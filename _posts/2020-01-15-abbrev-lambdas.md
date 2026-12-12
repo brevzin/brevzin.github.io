@@ -3,11 +3,9 @@ layout: post
 title: "Why were abbrev. lambdas rejected?"
 category: c++
 tags:
-  - c++
-  - c++20
-  - lambda
+ - c++20
+ - lambda
 ---
-
 In November, 2017, I presented my proposal for abbreviated lambdas
 ([P0573R2](https://wg21.link/p0573r2)) to Evolution in Albuquerque. It
 was rejected (6-17), though the group was willing to consider future proposals

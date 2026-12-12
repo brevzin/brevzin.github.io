@@ -3,10 +3,9 @@ layout: post
 title: "Implementing a better views::split"
 category: c++
 tags:
-  - c++
-  - c++20
+ - c++20
+ - ranges
 ---
-
 One of the new additions to C++20 courtesy of Ranges is `views::split`  . There are two kinds of split supported: you can split by a single element or by a range of elements. This is an incredibly useful adapter since wanting to split things comes up fairly often. But there's a big problem with the specification here which has to do with how the inner range works.
 
 Let's say we want to take a string like `"1.2.3.4"`   and turn it into a range of integers. You might expect to be able to write:
@@ -177,7 +176,7 @@ for (auto inner : split_view(rng, pattern)) {
 }
 ```
 
-This structure is seemingly optimal for a lazy view. But the issue here is that the inner iterator and the outer iterator _both_ have to compare against the `pattern` (the inner iterator does this in its `operator==(iterator, sentinel)` [\[range.split.inner\]/5](http://eel.is/c++draft/range.split#inner-5), while the outer iterator does this in its `operator++()` [\[range.split.outer\]/6](http://eel.is/c++draft/range.split#outer-6)). For the trivial case where we're splitting on a single value, this is just one extra comparison really but as the pattern gets longer, this might add up too... and might start eating into the benfeits of laziness to begin with. And if we do need to iterate over the inner range a second time for some reason... 
+This structure is seemingly optimal for a lazy view. But the issue here is that the inner iterator and the outer iterator _both_ have to compare against the `pattern` (the inner iterator does this in its `operator==(iterator, sentinel)` [\[range.split.inner\]/5](https://eel.is/c++draft/range.split#inner-5), while the outer iterator does this in its `operator++()` [\[range.split.outer\]/6](https://eel.is/c++draft/range.split#outer-6)). For the trivial case where we're splitting on a single value, this is just one extra comparison really but as the pattern gets longer, this might add up too... and might start eating into the benfeits of laziness to begin with. And if we do need to iterate over the inner range a second time for some reason... 
 
 But... we don't have something that's just an `input_range`. And we don't have any expensive iteration or dereferencing here. We have a `std::string`   - those two operations are basically as cheap as you can get for a range that actually _does something_ (as opposed to, say, just infinitely returning the value `42`). Effectively, we're paying an abstraction penalty for functionality we don't need right now - and the functionality we _do_ need we can't easily build on top of this. 
 
@@ -191,9 +190,9 @@ supports a contiguous range, by yielding contiguous views.
 ## Iterator Design
 
 The main problem we have to solve is how our iterators are going to work. We have
-one requirement that we have to keep in mind: `operator*()` has to be `const` (this comes from [`indirectly_readable`](http://eel.is/c++draft/iterator.concept.readable)). And `const` should really mean thread-safe, so we don't really want to have dereferencing itself look for the delimiter and stash the result into a `mutable iterator`. But we also don't want `operator*()` to search every time - so we need to have already found the end at that point.
+one requirement that we have to keep in mind: `operator*()` has to be `const` (this comes from [`indirectly_readable`](https://eel.is/c++draft/iterator.concept.readable)). And `const` should really mean thread-safe, so we don't really want to have dereferencing itself look for the delimiter and stash the result into a `mutable iterator`. But we also don't want `operator*()` to search every time - so we need to have already found the end at that point.
 
-But when do we find the end? We can't only do it in `operator++()`, because then we won't have a a value for the first one. So we need to have done it up front. But if we do it in `begin()` (i.e. by searching for the delimiter and then constructing our `split_view::iterator` from both the initial iterator and the first delimiter), then we run afoul of a different requirement: [`begin()` must be amortized constant time](http://eel.is/c++draft/ranges#range.range-3). The only way to really achieve _that_ is to cache the result of `begin` (non-modifying here refers to the platonic notion of the value of the range, not literally bitwise non-modifying). Doing that kind of caching requires modification, which means that `begin()` can't be `const`. 
+But when do we find the end? We can't only do it in `operator++()`, because then we won't have a a value for the first one. So we need to have done it up front. But if we do it in `begin()` (i.e. by searching for the delimiter and then constructing our `split_view::iterator` from both the initial iterator and the first delimiter), then we run afoul of a different requirement: [`begin()` must be amortized constant time](https://eel.is/c++draft/ranges#range.range-3). The only way to really achieve _that_ is to cache the result of `begin` (non-modifying here refers to the platonic notion of the value of the range, not literally bitwise non-modifying). Doing that kind of caching requires modification, which means that `begin()` can't be `const`. 
 
 So that's the plan here - we're going to cache the result of `begin()`, and not support const-iteration. 
 

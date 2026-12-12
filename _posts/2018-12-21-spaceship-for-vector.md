@@ -4,11 +4,10 @@ title: "Conditionally implementing spaceship"
 category: c++
 series: operator<=>
 tags:
- - c++
  - c++20
  - spaceship
+ - comparisons
 ---
-
 When it comes to adopting `operator<=>`{:.language-cpp} for library class templates, there are three choices a library  can make:
 
 1. Just don't adopt it (Never Spaceship)
@@ -20,7 +19,7 @@ There isn't really that much to say about Never Spaceship. This post will focus 
 In [P1186R0](https://wg21.link/p1186r0), I focused on `std::optional<T>`{:.language-cpp} and in the [previous post]({% post_url 2018-11-12-improve-spaceship %}) in this series, I talked about `std::pair<T, U>`{:.language-cpp}. In this post I will instead focus on `std::vector<T>`{:.language-cpp}. The reasons for this (in addition to a general penchant for variety) are:
 
 - For `vector<T>`{:.language-cpp}, unlike `pair<T,U>`{:.language-cpp}, the comparison operators cannot be defaulted. They are, in that sense, more interesting to consider.
-- For `vector<T>`{:.language-cpp}, unlike `optional<T>`{:.language-cpp}, the relational operators are all defined in terms of `<`{:.language-cpp}. That is `p >= q`{:.language-cpp} is defined as `!(p < q)`{:.language-cpp}, so the type `T` only has to define `operator<`{:.language-cpp}. `optional<T>`{:.language-cpp} on the other hand is transparent, its `operator>=`{:.language-cpp} forwards to `T`'s `operator>=`{:.language-cpp}. The transformation done by `vector` is pretty typical for the standard library, and there is even blanket wording in the standard assuming this in [\[operators\]](http://eel.is/c++draft/operators). I'll explain the significance of this in the future Always Spaceship post.
+- For `vector<T>`{:.language-cpp}, unlike `optional<T>`{:.language-cpp}, the relational operators are all defined in terms of `<`{:.language-cpp}. That is `p >= q`{:.language-cpp} is defined as `!(p < q)`{:.language-cpp}, so the type `T` only has to define `operator<`{:.language-cpp}. `optional<T>`{:.language-cpp} on the other hand is transparent, its `operator>=`{:.language-cpp} forwards to `T`'s `operator>=`{:.language-cpp}. The transformation done by `vector` is pretty typical for the standard library, and there is even blanket wording in the standard assuming this in [\[operators\]](https://eel.is/c++draft/operators). I'll explain the significance of this in the future Always Spaceship post.
 
 Ultimately, the reason I wanted to write this post right now isn't that I had an urge to implement more `operator<=>`{:.language-cpp}s. It's that with each discussion I have about this topic, I feel that I can do it better - and many of the arguments I've made in the past are just incorrect and my previous attempts at solving this problem need to be improved. Think of this post as my way of trying to figure out how to actually solve this problem.
 
@@ -218,7 +217,7 @@ Let's take a step back and reconsider what is actually going on here, and what w
 
 Typically, when we perform overload resolution, we look up a particular name (like `begin` or `operator<<`{:.language-cpp}), find all the candidates with that name, and then pick the best one. Importantly, the candidates that we look up all are named the same. We pick the best `begin`, or the best `operator<<`{:.language-cpp}, etc. It's tempting to extend this intuition out to understanding spaceship - and think that the way overload resolution continues to work with an expression like `p < q`{:.language-cpp} is that we pick the best `operator<`{:.language-cpp} among the `operator<`{:.language-cpp}s and, if we can't find one, fallback to looking up `p <=> q < 0`{:.language-cpp}.
 
-But that isn't how it works at all. We do something fairly novel - our candidate set for relational comparisons includes **both** `operator<`{:.language-cpp} candidates **and** `operator<=>`{:.language-cpp} candidates **and** reversed `operator<=>`{:.language-cpp} candidates. We try to pick the best viable candidate amongst this entire set. The relevant order of tie-breakers here is (filtered from [\[over.match.best\]](http://eel.is/c++draft/over.match.best)):
+But that isn't how it works at all. We do something fairly novel - our candidate set for relational comparisons includes **both** `operator<`{:.language-cpp} candidates **and** `operator<=>`{:.language-cpp} candidates **and** reversed `operator<=>`{:.language-cpp} candidates. We try to pick the best viable candidate amongst this entire set. The relevant order of tie-breakers here is (filtered from [\[over.match.best\]](https://eel.is/c++draft/over.match.best)):
 
 1. Better conversion sequence
 2. Prefer the candidate that is NOT a function template specialization to one that is
