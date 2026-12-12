@@ -747,6 +747,17 @@ trait!(Predicate<class Arg>) {
 
 I've gotten this far in a blog purportedly about code injection without actually showing any code injection. Or rather, I showed the usage side of the `trait!` macro, but not how to implement it. How do we parse this not-actually-but-almost-C++ in C++? That part is interesting, sure, but it's mostly about iterating on the token injection API and making sure it's clean and fast. That's where I'm spending a lot of time now. And, indeed, during the few weeks I spent working on this blog post, I pretty significantly iterated on both the design of `trait!` and the backing library API.
 
+> One of the changes I made was allowing you to write `trait!(Range){ ... }` instead of `trait!(Range, {...})`, since I think it reads nicer. That's not just for this library, it's also a pretty nice improvement to the `for_each!` macro I'd previously shown, which can now look [like this](https://compiler-explorer.com/z/o6Yv6e54W):
+> ```cpp
+>  for_each!(int i : make_rng()) {
+>     std::cout << "* got " << i << '\n';
+>     if (i > 10) {
+>         break;
+>     }
+>  }
+> ```
+{:.prompt-info}
+
 You can see the implementation [here](https://github.com/brevzin/llvm-project/blob/compiler-explorer/barry/examples/traits/traits.hpp). Probably the _most_ interesting part is answering the question of how exactly we parse the trait body. The main workhorse there is `traits::detail::parse`, which converts the contents into a `vector<item>`, where `item` is going to be either an associated type, a requirement, or function.
 
 As we iterate, we look at the first token. If it's `typename`, then we have an associated type — either of the form `typename identifier;` or `typename identifier = something;` If it's `requires`, then we have a requirement of the form `requires something;` Those cases are pretty straightforward to parse.
