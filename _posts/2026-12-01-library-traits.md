@@ -53,6 +53,9 @@ trait!(Range) {
 
 Let's get some observations out of the way first. Yes, that is the actual-compiling syntax for this macro. I'll share a link to demonstrate this later. This despite the fact that the stuff between the braces is not valid C++ syntax in and of itself. You can't just write `typename iterator;` for instance (although this was the original C++0x concepts syntax). But that's okay, the point is to be able to provide a nice, convenient, and expressive layer for us to generate the code that we need to generate. The benefit of token macros is that we don't need to change the language to do this, we can just choose language that is suitable for our problem.
 
+> Some people might reasonably object to the title of this post on the grounds that I'm demonstrating all of this using a compiler into which I've personally added a bunch of language features. Fair! But none of those features know anything about traits, which is the interesting part!
+{:.prompt-info}
+
 Before getting into what actual code this generates, let's talk about how you would use it. There are three kinds of declarations (~ish?) that you can use in a `trait`:
 
 * associated types (`iterator`, `sentinel`, `value_type`) each give you an alias template: `Range::iterator<R>`, `Range::sentinel<R>`, and `Range::value_type<R>`.
@@ -75,7 +78,7 @@ Roughly speaking, this is the same shape of API that we get from C++20 Ranges. W
 
 ## Using the `trait` Library
 
-My goal here isn't to produce a complete, production ready trait library. My goal rather is to explore what kinds of abstractions token injection lets us build, and what implementation techniques we can use to build them. And to ultimately validate that token injection is useful. Very, very useful. But before I can show you how it works, I do have to show you how it works.
+My goal here isn't to produce a complete, production-ready trait library. My goal rather is to explore what kinds of abstractions token injection lets us build, and what implementation techniques we can use to build them. And to ultimately validate that token injection is useful. Very, very useful. But before I can show you how it works, I do have to show you how it works.
 
 There are two ways a type can model a trait: structurally (i.e. implicitly) and explicitly.
 
@@ -131,21 +134,23 @@ struct Implicit {
 
 Then `Implicit` does satisfy `RustIterator::models` and `RustIterator::Item<Implicit>` is `int`.
 
-Lastly, this library presents with something of a mechanism for definition checking (~ish). It generates a class template `Range::ref<S>`, which looks like this:
+Lastly, this library presents with something of a mechanism for definition checking (~ish). It generates a class template `Range::__trait::ref<S>`, which looks like this:
 
 ```cpp
 namespace Range {
-    template <class S>
-    struct ref {
-        S* __p;
+    struct __trait {
+        template <class S>
+        struct ref {
+            S* __p;
 
-        using iterator = /* ... */;
-        using sentinel = /* ... */;
-        using value_type = /* ... */;
+            using iterator = /* ... */;
+            using sentinel = /* ... */;
+            using value_type = /* ... */;
 
-        auto begin() const -> iterator;
-        auto end() const -> sentinel;
-        auto empty() const -> bool;
+            auto begin() const -> iterator;
+            auto end() const -> sentinel;
+            auto empty() const -> bool;
+        };
     };
 
     template <class S>
@@ -156,7 +161,7 @@ namespace Range {
 }
 ```
 
-`Range::ref` — which, as you can see, you can get via `Range::as(r)` — gives you a (non type-erased) type with the minimal signature of `Range`. `r.begin()` and `r.end()` do the right thing for the type — they  might invoke the member functions if `R` implicitly satisfies `Range`, or they might go through the `impl` block if one was explicitly provided. But this'll work for C arrays once we opted them in. So you can use it like this:
+`Range::__trait::ref` — which, as you can see, you can get via `Range::as(r)` — gives you a (non type-erased) type with the minimal signature of `Range`. `r.begin()` and `r.end()` do the right thing for the type — they  might invoke the member functions if `R` implicitly satisfies `Range`, or they might go through the `impl` block if one was explicitly provided. But this'll work for C arrays once we opted them in. So you can use it like this:
 
 ```cpp
 template <Range::models R>
@@ -185,7 +190,7 @@ I've hinted at what all `trait!(Range) { ... }` is actually generating for us: a
 
 I added a new flag, `-fdump-macro-expansions`, that is trying to be an approximation of Rust's `cargo expand`. It's not as easy, because doing macro expansion in the C++ model I'm developing actually requires compilation in a way that Rust expansion does not, so depending on why your macro is broken, you may not be able to get a dump. But I've found it pretty helpful so far.
 
-In any case, for completeness, here's what the `Range` expansion dumps right now. Although, fair warning, it's not super legible in this form, and some aspects might not even make sense at all before I explain them. But it _is_ just C++ code that we're generating, nothing magical. Also our 14 line definition generates a 168-line collection of utilities, so it's pretty compact.
+In any case, for completeness, here's what the `Range` expansion dumps right now. Although, fair warning, it's not super legible in this form, and some aspects might not even make sense at all before I explain them. But it _is_ just C++ code that we're generating, nothing magical. Also our 14-line definition generates a 168-line collection of utilities, so it's pretty compact.
 
 <details markdown="1">
 <summary>Full generated code for <code>Range</code> (168 lines)</summary>
@@ -396,7 +401,7 @@ namespace Range {
 
 This is probably... not super illuminating. Now one of my goals of this whole exercise was just to see if it worked at all. But another was to actually try to compile quickly. What `__resolved` is doing above is doing all the associated type resolution in one go, which everyone else just refers into. `__resolved` is a `traits::detail::cached_resolution<3>` which is basically a `array<info, 3>`. I'll get into how we resolve shortly.
 
-Here, `Range::ref<S>` is what `Range::as` returns, that was the opt-in approach to sort of, kind of, definition checking that I mentioned. So now we know that
+Here, `Range::__trait::ref<S>` is what `Range::as` returns, that was the opt-in approach to sort of, kind of, definition checking that I mentioned. So now we know that
 
 ```cpp
 Range::iterator<R>
@@ -405,13 +410,13 @@ Range::iterator<R>
 is just
 
 ```cpp
-Range::ref<remove_reference_t<R>>::iterator
+Range::__trait::ref<remove_reference_t<R>>::iterator
 ```
 
 is just
 
 ```cpp
-[: Range::__resolved<remove_reference_t<R>>.assoc[0] :]
+[: Range::__trait::__resolved<remove_reference_t<R>>.assoc[0] :]
 ```
 
 Clear? Clear.
@@ -577,7 +582,7 @@ namespace Range {
 This is a lot of typing, but is actually pretty normal C++ metaprogramming:
 
 * `__custom_begin(r)` will do `impl<R>::begin` if `impl<R>` is a complete type, otherwise do `r.begin()`
-* `__result_begin<R>` is the result of `__custom_begin(r)` (we need this for type deduction, as described earlier)
+* `__result_begin<R&>` is the result of `__custom_begin(r)` (we need this for type deduction, as described earlier)
 * `Range::begin` is our customization point object that calls `__custom_begin(r)`, constrained on `Range::models<R>`
 
 Now, remember our trait looked like this:
@@ -695,9 +700,13 @@ struct Evil {
 
 constexpr auto is_even = [](int i) { return Evil{i % 2 == 0}; };
 constexpr auto is_small = [](int i) { return i < 10; };
+
+static_assert(is_even(4));
+static_assert(is_small(4));
+static_assert(not (is_even(4) and is_small(4))); // wat
 ```
 
-Does it work? [Yes, it works](https://compiler-explorer.com/z/vfc63s47v):
+But does `count_both` work? [Yes, it works](https://compiler-explorer.com/z/vfc63s47v):
 
 ```cpp
 static_assert(count_both({1, 2, 4, 11, 12}, is_even, is_small) == 2); // ok
@@ -710,7 +719,7 @@ static_assert(Predicate::call<int>(is_even, 4));
 static_assert(std::same_as<decltype(Predicate::call<int>(is_even, 4)), bool>);
 ```
 
-That's already pretty neat. But I can do one better. For traits that don't have any associated types, I'm also generating a type-erased version named `dyn`. So this formulation, where `count_both` is a regular function, [also works](https://compiler-explorer.com/z/3Gj5zE3WK):
+That's already pretty neat. But I can do one better. For traits that don't have any associated types, I'm also generating a non-owning, type-erased reference named `dyn` (think `function_ref`). So this formulation, where `count_both` is a regular function, [also works](https://compiler-explorer.com/z/3Gj5zE3WK):
 
 ```cpp
 using Pred = Predicate::dyn<int>;
@@ -738,7 +747,7 @@ trait!(Predicate<class Arg>) {
 
 I've gotten this far in a blog purportedly about code injection without actually showing any code injection. Or rather, I showed the usage side of the `trait!` macro, but not how to implement it. How do we parse this not-actually-but-almost-C++ in C++? That part is interesting, sure, but it's mostly about iterating on the token injection API and making sure it's clean and fast. That's where I'm spending a lot of time now. And, indeed, during the few weeks I spent working on this blog post, I pretty significantly iterated on both the design of `trait!` and the backing library API.
 
-You can see the implementation [here](https://github.com/brevzin/llvm-project/blob/compiler-explorer/barry/examples/traits/traits.hpp). Probably the _most_ interesting part is answering the question of how exactly we parse the trait body. The main workhorse there is `traits::parse`, which converts the contents into a `vector<item>`, where `item` is going to be either an associated type, a requirement, or function.
+You can see the implementation [here](https://github.com/brevzin/llvm-project/blob/compiler-explorer/barry/examples/traits/traits.hpp). Probably the _most_ interesting part is answering the question of how exactly we parse the trait body. The main workhorse there is `traits::detail::parse`, which converts the contents into a `vector<item>`, where `item` is going to be either an associated type, a requirement, or function.
 
 As we iterate, we look at the first token. If it's `typename`, then we have an associated type — either of the form `typename identifier;` or `typename identifier = something;` If it's `requires`, then we have a requirement of the form `requires something;` Those cases are pretty straightforward to parse.
 
@@ -749,7 +758,7 @@ auto [decl, rest] = std::meta::parse_declaration(ts, {.enclosing_template = scop
 ```
 where `scope`, for the `Range` case, will be the token sequence `^^{ class iterator, class sentinel, class value_type }`. That allows the compiler, which already knows how to parse function declarations, to just parse it for us without having to write it by hand. It's likely other such APIs will need to be added to cover other parsing use cases. The result is a pair, with `decl` being a `std::meta::info` representing the function declaration (which we can then query to find useful things like its name, return type, and parameters) and `rest` being the remaining `token_sequence`.
 
-Once we finally do parse, let's look a snippet of actual injection. Earlier I talked about just being able to paste snippets of code from the user. One such case was generating the default implementation of `empty()`. What does that actually look like? This is where `__default_empty` comes from (`body` here includes the `{}`s):
+Once we finally do parse, let's look at a snippet of actual injection. Earlier I talked about just being able to paste snippets of code from the user. One such case was generating the default implementation of `empty()`. What does that actually look like? This is where `__default_empty` comes from (`body` here includes the `{}`s):
 
 ```cpp
 if (not it.body.empty()) {
@@ -760,6 +769,7 @@ if (not it.body.empty()) {
 }
 ```
 
+That's it. I didn't have to figure out what `begin()` in the body meant, how to make it call the correct customization point, or even have to know that there was a call to `begin()` in the first place. I just had to get the tokens to the right place.
 
 ## Where Are We Now
 
