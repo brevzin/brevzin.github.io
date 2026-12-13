@@ -154,6 +154,9 @@ namespace Range {
     template <class S>
     concept models = /* ... */;
 
+    template <models T>
+    using ref = __trait::ref<std::remove_reference_t<T>>;
+
     template <models S>
     auto as(S& s) -> ref<S>;
 }
@@ -178,6 +181,24 @@ auto f(R&& _r) -> void {
 
 This isn't really definition checking, of course. The error still happens at instantiation time. But at least I can't accidentally write a generic algorithm that works for `vector` because it happens to have some operation that my constraint didn't actually require.
 
+> There's a clear problem with this approach: I have to remember to do it. And even if I do remember, `_r` is right there and nothing is stopping me from using it. We can't just shadow names. Wouldn't it be nice if I could just declare that I wanted a `Range` and have that be all I got?
+>
+> Well, turns out, there's another language feature that I've been working on, [P2481](https://brevzin.github.io/cpp_proposals/2481_forward_ref/p2481r3.html), which lets me do exactly that:
+> ```cpp
+> template <class R : Range::ref<R>>
+> constexpr auto sum(R r) -> typename R::value_type {
+>     auto total = typename R::value_type();
+>     auto f = r.begin();
+>     auto l = r.end();
+>     for (; f != l; ++f) {
+>         total += *f;
+>     }
+>     return total;
+> }
+> ```
+> And here `r` is always some `Range::ref`, there is no original `vector` or array or anything else. And this even works for [C arrays](https://compiler-explorer.com/z/EMzcc3Wq4)! What's particularly interesting to me is that P2481 was originally motivating by wanting to implement `std::optional<T>::transform` using explicit object parameters and a better answer for the `std::tuple` converting constructors. I certainly wasn't thinking about how to implement Rust traits at the time, and yet here it is solving a completely different problem.
+{:.prompt-info}
+
 I'll get into how all of this works next.
 
 ## What Are We Generating?
@@ -188,10 +209,10 @@ I've hinted at what all `trait!(Range) { ... }` is actually generating for us: a
 
 I added a new flag, `-fdump-macro-expansions`, that is trying to be an approximation of Rust's `cargo expand`. It's not as easy, because doing macro expansion in the C++ model I'm developing actually requires compilation in a way that Rust expansion does not, so depending on why your macro is broken, you may not be able to get a dump. But I've found it pretty helpful so far.
 
-In any case, for completeness, here's what the `Range` expansion dumps right now. Although, fair warning, it's not super legible in this form, and some aspects might not even make sense at all before I explain them. But it _is_ just C++ code that we're generating, nothing magical. Also our 14-line definition generates a 168-line collection of utilities, so it's pretty compact.
+In any case, for completeness, here's what the `Range` expansion dumps right now. Although, fair warning, it's not super legible in this form, and some aspects might not even make sense at all before I explain them. But it _is_ just C++ code that we're generating, nothing magical. Also our 14-line definition generates a 170-line collection of utilities, so it's pretty compact.
 
 <details markdown="1">
-<summary>Full generated code for <code>Range</code> (168 lines)</summary>
+<summary>Full generated code for <code>Range</code> (170 lines)</summary>
 
 ```cpp
 namespace Range {
@@ -285,13 +306,14 @@ namespace Range {
         return __custom_empty(static_cast<O&&>(o), static_cast<A&&>(a)...);
       }
       else {
-        return ref<std::remove_reference_t<O>>{&o}.__default_empty(static_cast<A&&>(a)...);
+        return ref<std::remove_reference_t<O>>{o}.__default_empty(static_cast<A&&>(a)...);
       }
     }
     template <class S> static constexpr auto __resolved = ::traits::detail::resolve_cached<3>(dealias(^^__trait), ^^S, __desc());
     template <class S> struct ref {
       static_assert(::traits::detail::check_cached(__resolved<S>.error));
       S* __p;
+      constexpr ref(S& s) : __p(std::addressof(s)) {} ref(S&&) = delete;
       using iterator = typename [: __resolved<S>.assoc[0] :];
       using sentinel = typename [: __resolved<S>.assoc[1] :];
       using value_type = typename [: __resolved<S>.assoc[2] :];
@@ -337,26 +359,27 @@ namespace Range {
   template < class T> consteval auto check() -> bool {
     return ::traits::detail::check_cached( __trait::template __resolved<std::remove_reference_t<T>>.error);
   }
-  template <models T> constexpr auto as(T& t) -> typename __trait::template ref<T> {
-    return {&t};
+  template <models T> using ref = typename ::traits::detail::ref_for< __trait::template ref, T>::type;
+  template <models T> constexpr auto as(T& t) -> ref< T> {
+    return t;
   }
   template < class R> using iterator = typename __trait::template ref<std::remove_reference_t<R>>:: iterator;
   template < class R> using sentinel = typename __trait::template ref<std::remove_reference_t<R>>:: sentinel;
   template < class R> using value_type = typename __trait::template ref<std::remove_reference_t<R>>:: value_type;
   inline constexpr struct {
-    template <models R> constexpr auto operator()( R&& r) const -> iterator< R> {
+    template <models R> [[maybe_unused]] constexpr auto operator()( R&& r) const -> iterator< R> {
       return __trait::__custom_begin( static_cast< std::remove_reference_t<R> &>(r));
     }
   }
   begin{};
   inline constexpr struct {
-    template <models R> constexpr auto operator()( R&& r) const -> sentinel< R> {
+    template <models R> [[maybe_unused]] constexpr auto operator()( R&& r) const -> sentinel< R> {
       return __trait::__custom_end( static_cast< std::remove_reference_t<R> &>(r));
     }
   }
   end{};
   inline constexpr struct {
-    template <models R> constexpr auto operator()( R&& r) const -> bool {
+    template <models R> [[maybe_unused]] constexpr auto operator()( R&& r) const -> bool {
       return __trait::__dispatch_empty( static_cast< std::remove_reference_t<R> &>(r));
     }
   }
@@ -685,6 +708,12 @@ constexpr auto count_both(std::vector<int> const& v, P p_, Q q_) -> int {
 ```
 
 > Note here it's `Predicate::models<int>` and not `Predicate<int>::models` because if I made `Predicate` a class template so that `Predicate<int>` worked, `models` would have to be a member `concept` and we don't have such a thing. So instead `Predicate` is a namespace and all the template parameters move inward. Meh.
+>
+> Also note here, with [P2481](https://brevzin.github.io/cpp_proposals/2481_forward_ref/p2481r3.html), we could instead spell the parameters as:
+> ```cpp
+> template <class P : Predicate::ref<int, P>, class Q : Predicate::ref<int, Q>>
+> constexpr auto count_both(std::vector<int> const& v, P p, Q q) -> int;
+> ```
 {:.prompt-info}
 
 It's a silly example, but look at that scary looking `and` in there. We're just checking that the call operator converts to `bool`, what if it does that but also is:
