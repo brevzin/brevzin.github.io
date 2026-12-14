@@ -8,7 +8,6 @@ tags:
  - ranges
  - reflection
  - injection
-pubdraft: yes
 ---
 This post has two origin stories.
 
