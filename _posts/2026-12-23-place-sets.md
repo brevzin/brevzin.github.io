@@ -28,7 +28,7 @@ We also have another potential design in the invalidation profile ([P4417](https
 
 The problem is that the design is trying to solve this problem using only `const`, `[[not_invalidating]]`, `[[owner]]`, and strictly local per-function analysis. It is lacking important concepts that are necessary for this problem:
 
-* ownership vs borrowing (e.g. `std::span<int>` and even reference-capturing lambdas are considered containers, while claiming that pointers to `const` cannot invalidate — which kind of breaks on `std::unique_ptr<int const>`)
+* ownership vs dependency (e.g. `std::span<int>` and even reference-capturing lambdas are considered containers, while claiming that pointers to `const` cannot invalidate — which kind of breaks on `std::unique_ptr<int const>`)
 * return origins (e.g. `[[clang::lifetimebound]]`), so returning any `T const&` or `T&&` parameter is banned outright.
 * cross-parameter aliasing effects
 
@@ -70,13 +70,13 @@ Not very impressive. Moreover, this can't be provably safe anyway, it depends on
 
 ## Brief Introduction to Place Sets
 
-A few months ago, a good friend of mine, Faisal Vali (the inspiration behind the Dos Equis' Most Interesting Man in the World), pointed out a new development to me. Carbon has a new model for doing lifetime safety which they call "place sets." Chandler Carruth talked about it at [NDC Toronto](https://www.youtube.com/watch?v=WJl4ftb5Fxg) ([slides](https://chandlerc.blog/slides/2026-memory-safety-deep-3/#/)).
+A few months ago, a good friend of mine, Faisal Vali (the inspiration behind the Dos Equis' Most Interesting Man in the World), pointed out a new development to me. Carbon has a new model for doing lifetime safety which they call [place sets](https://github.com/carbon-language/carbon-lang/blob/trunk/docs/design/safety/README.md#temporal-safety) ([proposal #8118](https://github.com/carbon-language/carbon-lang/blob/trunk/proposals/p008118-memory-safety-intro.md)). Chandler Carruth talked about it at [NDC Toronto](https://www.youtube.com/watch?v=WJl4ftb5Fxg) ([slides](https://chandlerc.blog/slides/2026-memory-safety-deep-3/#/)).
 
 The short pitch (and I'm not going to really attempt to do a thorough explanation here) is as follows. The checker tracks several distinct compile-time concepts:
 
 * **place**: a compile-time name for an object or subobject.
 * **owned region**: logical storage owned by an object that can expire independently of the owner itself (e.g. `vector<int>`'s allocation)
-* **place sets**: the set of places a borrow might refer to at a program point.
+* **place sets**: the set of places a pointer might point to at a program point.
 
 There is a series of annotations that we can put on containers that define regions, whether they're disjoint, and when (and how) they are invalidated by certain operations. A pointer must point to a live place, and the checker rejects code that isn't provably safe.
 
@@ -84,7 +84,7 @@ What I found especially appealing about this model is that it supports mutable a
 
 Since it's the end of the year, I thought I'd try to do an experiment: see if I can get an implementation of Carbon's place sets model working in Clang with C++ directly, and to see what kinds of errors it could diagnose.
 
-> To be more precise: my experiment is a model inspired by Carbon's place sets model. I didn't add the `^p` place syntax that Carbon does, I'm doing everything via attributes.
+> To be more precise: my experiment is a model inspired by Carbon's place sets model. I didn't add the `^p` place syntax that Carbon does, I'm doing everything via attributes [^minimal].
 {:.prompt-info}
 
 Turns out, quite a lot! What follows for the remainder of this post is a series of examples escalating in complexity, hopefully demonstrating the value of place sets as a model worthy of further investment. Certainly more so than the invalidation profile. Importantly, none of the application examples will have any lifetime annotations (the checker infers them from visible definitions), while my libc++ does have some of its types annotated [^which].
@@ -125,7 +125,7 @@ Both invalidate the region `v.elements`, but `after` also requires the place `x`
 
 ## 2. Which Argument Did I Return?
 
-Probably the [simplest borrowing example](https://compiler-explorer.com/z/PMj9hhYTd) would be simply returning one of the arguments:
+Probably the [simplest lifetime example](https://compiler-explorer.com/z/WPoqr8x51) would be simply returning one of the arguments:
 
 ```cpp
 auto get_x(int const& x, int const& y) -> int const& { return x; }
@@ -138,16 +138,16 @@ auto choose(int i, int j) -> void {
     auto& c = get_y(i, 42);
     int ok1 = a;
     int ok2 = b;
-    int bad = c; // error: use of invalidated borrow
+    int bad = c; // error: use of invalidated dependency
 }
 
 auto choose_min_temp(int i) -> void {
     auto& d = my_min(i, 42);
-    int bad = d; // error: use of invalidated borrow
+    int bad = d; // error: use of invalidated dependency
 }
 ```
 
-We infer the contract here that `get_x` returns `from(x)`, `get_y` returns `from(y)`, and `my_min` is the union of both. As a result, just because we bind a temporary to a reference, doesn't _necessarily_ mean that the returned reference is unusable. It is if we happen to borrow from that argument (as in `c` and `d`), but fine otherwise!
+We infer the contract here that `get_x` has `returns_from(x)`, `get_y` has `returns_from(y)`, and `my_min` is the union of both — `returns_from(x, y)`. As a result, just because we bind a temporary to a reference, doesn't _necessarily_ mean that the returned reference is unusable. It is if we happen to depend on that argument (as in `c` and `d`), but fine otherwise!
 
 As mentioned earlier, the invalidation profile simply rejects all of this. And `my_min` here is really just `std::min<int>`.
 
@@ -193,7 +193,7 @@ Just... think about that example for a few minutes. `second[0]` forwards an `int
 
 ## 4. Where's the Offending Line?
 
-Let's have some [fun with loops](https://compiler-explorer.com/z/Kn66Mfrs4):
+Let's have some [fun with loops](https://compiler-explorer.com/z/Ks3acs49f):
 
 ```cpp
 auto clear_it(std::vector<int>& v) {
@@ -209,7 +209,7 @@ auto callbacks() -> void {
         ++a.front();
     });
     std::for_each(a.begin(), a.end(), clear_it(b)); // OK: clears an independent vector
-    std::for_each(a.begin(), a.end(), clear_it(a)); // error: callback may invalidate a borrow
+    std::for_each(a.begin(), a.end(), clear_it(a)); // error: callback may invalidate a dependency
 }
 ```
 
@@ -220,17 +220,17 @@ This is an interesting example:
 * The actual `clear_it` callback doesn't touch `x` after `v.clear()`. Where is the invalidation? Within the `std::for_each` loop, which is where clang's error directs us to:
 
     ```
-    <source>:18:5: error: lifetime check: callback may invalidate a borrow used after invocation
-       18 |     std::for_each(a.begin(), a.end(), clear_it(a)); // error: callback may invalidate a borrow
-          |     ^
-    /cefs/4c/4cb6dbeac8ca7bc907f8210a_clang-barry-clang-trunk-20261223/bin/../include/c++/v1/__algorithm/for_each.h:45:31: note: borrow must survive the callback for this use
-       45 |   for (; __first != __last; ++__first)
-          |                               ^
+    <source>:18:5: error: lifetime check: callback may invalidate a dependency used after invocation
+    18 |     std::for_each(a.begin(), a.end(), clear_it(a)); // error: callback may invalidate a dependency
+        |     ^
+    /cefs/0d/0df6d27bd770b1a707119911_clang-barry-clang-trunk-20261224/bin/../include/c++/v1/__algorithm/for_each.h:45:31: note: dependency must survive the callback for this use
+    45 |   for (; __first != __last; ++__first)
+        |                               ^
     ```
 
 ## 5. Peter Dimov is a Steely-Eyed Missile Man
 
-A good person to talk to if you want an endless stream of programs less than 10 lines long which will nevertheless break your faith in humanity is Peter Dimov. [This one](https://compiler-explorer.com/z/GfncsaMPM) comes from him:
+A good person to talk to if you want an endless stream of programs less than 10 lines long which will nevertheless break your faith in humanity is Peter Dimov. [This one](https://compiler-explorer.com/z/6Ks3dYzrz) comes from him:
 
 ```cpp
 using Var = std::variant<int, std::vector<int>>;
@@ -248,7 +248,7 @@ auto peter() -> void {
     auto& n = v.emplace<0>(42);
     visit_and_inc(v, n);    // OK: clearing the vector arm can't kill alternative 0
     auto& w = v.emplace<1>(1, 42);
-    visit_and_inc(v, w[0]); // error: callback may invalidate a borrow
+    visit_and_inc(v, w[0]); // error: callback may invalidate a dependency
 }
 ```
 
@@ -319,7 +319,7 @@ As you can see, the place set model allows us to differentiate these very subtly
 
 ## 7. Our Own Shell Game
 
-Let's just keep [moving allocations around conditionally](https://compiler-explorer.com/z/6W85bcG6b) and see what happens:
+Let's just keep [moving allocations around conditionally](https://compiler-explorer.com/z/xe6h1fTx3) and see what happens:
 
 ```cpp
 using V = std::vector<int>;
@@ -352,7 +352,7 @@ auto clear_possible_owner(bool c) -> void {
     int& x = a[0];
     maybe_move(a, b, c);
     b.clear();
-    ++x;            // error: use of invalidated borrow
+    ++x;            // error: use of invalidated dependency
 }
 
 auto clear_vacated_owner(bool c) -> void {
@@ -374,7 +374,7 @@ On the other hand, after `move_away(a, b, d, c)`, `a` *definitely* no longer own
 
 We're getting to the bottom of our scroll bar, so the examples need to get progressively more exciting.
 
-What if we're trying to split a string with a function template, and different specializations have [different lifetime contracts](https://compiler-explorer.com/z/M58vEvxxe):
+What if we're trying to split a string with a function template, and different specializations have [different lifetime contracts](https://compiler-explorer.com/z/TWqhccq3P):
 
 ```cpp
 template<class Part>
@@ -399,12 +399,12 @@ auto tokens() -> void {
 
     char ok1 = copies[1][0];   // OK: owns its characters
     char ok2 = literals[1][0]; // OK: string literal has static storage
-    char bad = views[1][0];    // error: use of invalidated borrow
+    char bad = views[1][0];    // error: use of invalidated dependency
 }
 
 auto split_temp() -> char {
     auto parts = split_as<std::string_view>(std::string("red,blue"), ',');
-    return parts[1][0]; // error: use of invalidated borrow
+    return parts[1][0]; // error: use of invalidated dependency
 }
 ```
 
@@ -421,7 +421,7 @@ But we can infer this all in one go.
 
 ## 9. Living on Borrowed Time
 
-In Ranges, we try to infer lifetime from value category, which we know [is insufficient](https://compiler-explorer.com/z/669h1Gc6Y):
+In Ranges, we try to infer lifetime from value category, which we know [is insufficient](https://compiler-explorer.com/z/Tod13a71c):
 
 ```cpp
 using V = std::vector<int>;
@@ -435,7 +435,7 @@ auto find_two() -> void {
 
     int now  = *std::ranges::find(S(V{1, 2, 3}), 2); // OK: temp V lives to the semicolon
     int good = *b;                                   // OK: v is still alive
-    int bad  = *c;                                   // error: use of invalidated borrow
+    int bad  = *c;                                   // error: use of invalidated dependency
 }
 ```
 
@@ -445,9 +445,9 @@ Similarly, the library itself detects that the rvalue `S(v)` is fine. `std::span
 
 However, the library cannot differentiate between the `b` and `c` cases. Moreover, while the delayed read of `*c` in `bad` is, as the variable name suggests, bad (the temporary `vector` has already been destroyed), the immediate use via `now` is actually totally fine because the temporary `vector` lives through the end of the statement and we don't actually need it to last any longer than that.
 
-## 10. Finale: But I Copied!?
+## 10. But I Copied!?
 
-Let's end on [this note](https://compiler-explorer.com/z/YbWb5TG4n):
+Turns out that [just because we said copy](https://compiler-explorer.com/z/Ta16Kh9Yr) doesn't mean we copied:
 
 ```cpp
 auto names(const std::vector<std::string>& src) -> std::vector<std::string_view> {
@@ -466,18 +466,71 @@ auto transfer() -> void {
     char good = views[0][0]; // OK! Moving a moved the outer buffer, not "cat".
 
     b.reserve(b.capacity() + 1);
-    char bad = views[0][0];  // error: use of invalidated borrow
+    char bad = views[0][0];  // error: use of invalidated dependency
 }
 ```
 
 Let's just trace what our lifetime checker inferred without a single annotation in user code:
 
-1. `std::back_inserter(out)` borrows `out` (the vector object, not its elements).
+1. `std::back_inserter(out)` depends on `out` (the vector object, not its elements).
 2. `std::copy` resolves `*it = *first` through `back_insert_iterator`, follows `push_back` → `emplace_back`, sees the implicit `std::string → std::string_view` conversion, and infers for `names` that it's storing `src.elements.characters` into `result.elements`.
 3. `auto b = std::move(a);` transfers the *outer* `vector<string>` buffer to `b`. Not a single `std::string` moved, so even for the 3-byte inline string `"cat"`, `a.clear()` leaves `views[0][0]` completely valid.
 4. `b.reserve(...)`, on the other hand, may relocate the `std::string` elements themselves. Now `"cat"` *can* move inline, so `views[0][0]` needs to be rejected.
 
-We just followed borrowed characters through `std::copy`, `back_inserter`, a returned container of views, an outer vector move, and an inner SSO reallocation. There and back again, a place set's journey indeed.
+We just followed characters through `std::copy`, `back_inserter`, a returned container of views, an outer vector move, and an inner SSO reallocation. There and back again, a place set's journey indeed.
+
+## 11. Law and Unordered
+
+Here's another, more complex version of our [pop quiz](#6-pop-quiz-hot-shot) from earlier. Let's say we have this setup:
+
+```cpp
+using Rows = std::unordered_map<int, std::vector<int>>;
+
+Rows m;
+m[1].push_back(42);
+auto it = m.find(1);
+auto& v = it->second;
+auto& x = v[0];
+```
+
+Now, different operations invalidate different subsets of `{it, v, x}`, and we [correctly](https://compiler-explorer.com/z/G6shEhhsP) handle each case:
+
+| Operation | `it` | `v` | `x` |
+|-|-|-|-|
+| `m.rehash(100)` or `m.try_emplace(2)` | ❌ | ✅ | ✅ |
+| `m.insert_or_assign(1, std::vector<int>{})` | ❌ | ✅ | ❌ |
+| `v.clear()` | ✅ | ✅ | ❌ |
+| `m.clear()` | ❌ | ❌ | ❌ |
+
+The second row there is particularly impressive. `insert_or_assign()` invalidates `it` (since it can rehash) and invalidates `x` (since we might be overwriting that `vector`'s elements), but `v` itself survives and `v.push_back(1)` is still legal.
+
+## 12. Finale: Pipe Dreams
+
+Let's end our Advent of Place Sets on [this note](https://compiler-explorer.com/z/dWWYWvrYz), an example that probably everyone that has used Ranges in some form has been burned with:
+
+```cpp
+using Words = std::vector<std::string>;
+using Views = std::vector<std::string_view>;
+
+Words words = {"hello"};
+auto refs = words
+          | std::views::transform([](const std::string& s) -> const std::string& {
+                  return s;
+            });
+auto copies = words
+            | std::views::transform([](const std::string& s) {
+                    return s;
+              });
+
+auto a = Views(std::from_range, refs);   // OK: views into words (invalidated if words grows!)
+auto b = Views(std::from_range, copies); // error: stored dependency refers to a temporary element of the range
+                                         // note: each 'std::string' is destroyed before the next is read
+auto c = Words(std::from_range, copies); // OK: owns the new strings (survives words.clear()!)
+```
+
+`a` is a `vector<string_view>`, but each `string_view` refers into `words`, which is still alive. `c` is a `vector<string>`, so there's just no issue there at all. But `b` is a `vector<string_view>` where each `string_view` unintentionally refers to an already-destroyed temporary `string`.
+
+Which is now a diagnosable error.
 
 ## Where To, Now?
 
@@ -487,10 +540,14 @@ The fact that these complex relationships are expressible in an implementation t
 
 * virtual dispatch and type erasure: how do you bound what a `Derived` override may invalidate when `Base` can't even name it?
 * interface stability vs. inference: inference is amazing for ergonomics obviously, but refactoring a function body shouldn't silently tighten a public API's lifetime contract. And separate compilation of function bodies is kind of important. Figuring out the minimal readable contract syntax for separate compilation / public boundaries is a real design question.
-* there's much more C++ that I haven't even considered: range adaptors, associative containers, `shared_ptr`, exception paths, concurrency. And testing on larger codebases to see what breaks and which attributes can be pruned.
+* there's much more C++ that I haven't even considered: `shared_ptr`, exception paths, concurrency. And testing on larger codebases to see what breaks and which attributes can be pruned.
 
-Rust (and Safe C++) showed us that we can actually solve lifetime safety by giving up on mutable aliasing. The invalidation profile showed us what happens when you try to dodge modeling lifetimes altogether. But Carbon's place sets design is the first concrete picture of what an idiomatic C++ "another way" could actually look like.
+Rust (and Safe C++) showed us that we can actually solve lifetime safety by giving up on mutable aliasing. The invalidation profile showed us what happens when you try to dodge modeling lifetimes altogether? But Carbon's place sets design is the first concrete picture of what an idiomatic C++ "another way" could actually look like.
 
 And I think it's certainly worth investing more time into.
 
-[^which]: Not all of them, just the ones I used in examples: `vector`, `variant`, `string`, `string_view`, and `span`. Plus a handful of algorithm and iterator helpers.
+---
+
+[^which]: Not all of them, just the ones I used in examples: `vector`, `variant`, `string`, `string_view`, `span`, and `unordered_map`. Plus a handful of algorithm and iterator helpers and range adapters.
+
+[^minimal]: If you're curious what those look like on a container, here is a [minimal annotated `vector` sketch](https://compiler-explorer.com/z/1chTWhz7e).
