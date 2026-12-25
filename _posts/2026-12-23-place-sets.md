@@ -542,7 +542,9 @@ The fact that these complex relationships are expressible in an implementation t
 * interface stability vs. inference: inference is amazing for ergonomics obviously, but refactoring a function body shouldn't silently tighten a public API's lifetime contract. And separate compilation of function bodies is kind of important. Figuring out the minimal readable contract syntax for separate compilation / public boundaries is a real design question.
 * there's much more C++ that I haven't even considered: `shared_ptr`, exception paths, concurrency. And testing on larger codebases to see what breaks and which attributes can be pruned.
 
-Rust (and Safe C++) showed us that we can actually solve lifetime safety by giving up on mutable aliasing. The invalidation profile showed us what happens when you try to dodge modeling lifetimes altogether? But Carbon's place sets design is the first concrete picture of what an idiomatic C++ "another way" could actually look like.
+Most importantly, the examples I've shown here — while complex and, in my opinion, quite impressive — are all still small and self-contained. I can annotate everything that I need to annotate. How does this design scale to a real codebase where I would have to be able to incrementally adopt lifetime annotations?
+
+Rust (and Safe C++) showed us that we can actually solve lifetime safety by giving up on mutable aliasing. The invalidation profile showed us what happens when you try to dodge modeling lifetimes altogether. But Carbon's place sets design is the first concrete picture of what an idiomatic C++ "another way" could actually look like.
 
 And I think it's certainly worth investing more time into.
 
@@ -550,4 +552,4 @@ And I think it's certainly worth investing more time into.
 
 [^which]: Not all of them, just the ones I used in examples: `vector`, `variant`, `string`, `string_view`, `span`, and `unordered_map`. Plus a handful of algorithm and iterator helpers and range adapters.
 
-[^minimal]: If you're curious what those look like on a container, here is a [minimal annotated `vector` sketch](https://compiler-explorer.com/z/1chTWhz7e).
+[^minimal]: If you're curious what those look like on a container, here is a [minimal annotated `vector` sketch](https://compiler-explorer.com/z/zshfTME1x).
