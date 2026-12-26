@@ -544,7 +544,7 @@ The fact that these complex relationships are expressible in an implementation t
 
 Most importantly, the examples I've shown here — while complex and, in my opinion, quite impressive — are all still small and self-contained. I can annotate everything that I need to annotate. How does this design scale to a real codebase where I would have to be able to incrementally adopt lifetime annotations?
 
-Rust (and Safe C++) showed us that we can actually solve lifetime safety by giving up on mutable aliasing. The invalidation profile showed us what happens when you try to dodge modeling lifetimes altogether. But Carbon's place sets design is the first concrete picture of what an idiomatic C++ "another way" could actually look like.
+Rust (and Safe C++) showed us that we can achieve lifetime safety is by giving up on mutable aliasing. Trying to avoid modeling lifetimes at all, as the invalidation profile does, is another approach — with predictable results. But Carbon's "place sets" suggest something different: perhaps we can actually get meaningful lifetime safety without abandoning idiomatic C++.
 
 And I think it's certainly worth investing more time into.
 
