@@ -28,7 +28,7 @@ We also have another potential design in the invalidation profile ([P4417](https
 
 The problem is that the design is trying to solve this problem using only `const`, `[[not_invalidating]]`, `[[owner]]`, and strictly local per-function analysis. It is lacking important concepts that are necessary for this problem:
 
-* ownership vs dependency (e.g. `std::span<int>` and even reference-capturing lambdas are considered containers, while claiming that pointers to `const` cannot invalidate — which kind of breaks on `std::unique_ptr<int const>`)
+* ownership vs dependency. In the design, `std::span<int>` and `std::vector<int>` are both considered containers (i.e. owning), while `std::unique_ptr<int const>` is not (i.e. non-owning).
 * return origins (e.g. `[[clang::lifetimebound]]`), so returning any `T const&` or `T&&` parameter is banned outright.
 * cross-parameter aliasing effects
 
@@ -542,7 +542,7 @@ The fact that these complex relationships are expressible in an implementation t
 * interface stability vs. inference: inference is amazing for ergonomics obviously, but refactoring a function body shouldn't silently tighten a public API's lifetime contract. And separate compilation of function bodies is kind of important. Figuring out the minimal readable contract syntax for separate compilation / public boundaries is a real design question.
 * there's much more C++ that I haven't even considered: `shared_ptr`, exception paths, concurrency. And testing on larger codebases to see what breaks and which attributes can be pruned.
 
-Most importantly, the examples I've shown here — while complex and, in my opinion, quite impressive — are all still small and self-contained. I can annotate everything that I need to annotate. How does this design scale to a real codebase where I would have to be able to incrementally adopt lifetime annotations?
+Most importantly, the examples I've shown here — while complex and, in my opinion, quite impressive — are all still small and self-contained. I can annotate everything that I need to annotate. How does this design scale to a real codebase where I would have to be able to incrementally [^incr] adopt lifetime annotations?
 
 Rust (and Safe C++) showed us that we can achieve lifetime safety is by giving up on mutable aliasing. Trying to avoid modeling lifetimes at all, as the invalidation profile does, is another approach — with predictable results. But Carbon's "place sets" suggest something different: perhaps we can actually get meaningful lifetime safety without abandoning idiomatic C++.
 
@@ -552,4 +552,6 @@ And I think it's certainly worth investing more time into.
 
 [^which]: Not all of them, just the ones I used in examples: `vector`, `variant`, `string`, `string_view`, `span`, and `unordered_map`. Plus a handful of algorithm and iterator helpers and range adapters.
 
-[^minimal]: If you're curious what those look like on a container, here is a [minimal annotated `vector` sketch](https://compiler-explorer.com/z/zshfTME1x).
+[^minimal]: If you're curious what those look like on a container, here is a [minimal annotated `vector` sketch](https://compiler-explorer.com/z/bresvWo9a). Don't get too hung up on specific spellings, that's all subject to change on a whim — focus instead on what kind of information is being added/used.
+
+[^incr]: All of the examples in this blog post rely on full checking. That's a good start, but impractical for incremental adoption. So I'm working on the ability to get meaningful lifetime checks even around un-annotated code. Plus, given that I'm just in my own clang fork, I can't exactly open PRs into Boost or {fmt} or Abseil (or libstdc++) to add my annotations into their code, so I'm also working on being able to add lifetime annotations to code I don't own. But that's a topic for a future post.
