@@ -5,7 +5,6 @@ description: "Borrowing Carbon's model for lifetime checking in C++"
 category: c++
 tags:
  - lifetime
-pubdraft: yes
 ---
 
 I've never written about lifetime safety before. It's just never been a particular priority of focus. But I thought with the end of the year, I'd devote a bit of time to doing some experimentation. Even if, like me, you work in a domain where there simply is no such thing as malicious input and thus security is not really a concern, lifetime-related bugs are still a very real, serious, costly, and annoying problem.
